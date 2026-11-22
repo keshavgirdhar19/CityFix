@@ -1,0 +1,12 @@
+deploy/
+apps/desktop/
+dist-desktop/
+electron-package/
+.cityfix-profile/
+database/
+*.exe
+*.bat
+*.ps1
+.git
+node_modules
+.next
