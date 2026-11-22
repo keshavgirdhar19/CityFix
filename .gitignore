@@ -20,3 +20,5 @@ deploy/android/build-out
 deploy/android/.gradle
 apps/desktop/src-tauri/target
 CityFix.exe
+
+.vercel
