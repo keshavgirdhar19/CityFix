@@ -1,0 +1,32 @@
+{
+  "name": "cityfix-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@cityfix/web",
+    "start:web": "npm run start --workspace=@cityfix/web",
+    "dev:desktop": "npm run tauri:dev --workspace=@cityfix/desktop",
+    "dev:desktop:ui": "npm run dev --workspace=@cityfix/desktop",
+    "build:web": "npm run build --workspace=@cityfix/web",
+    "build:desktop": "npm run tauri:build --workspace=@cityfix/desktop",
+    "build:desktop:ui": "npm run build --workspace=@cityfix/desktop",
+    "build:packages": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "overrides": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

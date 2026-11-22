@@ -1,0 +1,11 @@
+{
+  "name": "cityfix",
+  "productName": "CityFix",
+  "version": "1.0.0",
+  "description": "CityFix Civic Administration & Infrastructure Intelligence Standalone Desktop",
+  "author": "CityFix",
+  "main": "electron-main.js",
+  "devDependencies": {
+    "electron": "^33.2.1"
+  }
+}
