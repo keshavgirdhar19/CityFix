@@ -79,6 +79,18 @@ function TrackContent() {
     setComplaints(prev => prev.map(c => (c.id === id ? updated : c)));
   };
 
+  const handleRemoveProblem = async (id: string) => {
+    if (!window.confirm('Has this problem been fixed? Removing it will clear it permanently from the map and database.')) {
+      return;
+    }
+    await apiClient.deleteComplaint(id);
+    setComplaints(prev => {
+      const next = prev.filter(c => c.id !== id && c.tracking_id !== id);
+      setSelectedIssue(next.length > 0 ? next[0] : null);
+      return next;
+    });
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Header */}
@@ -169,7 +181,7 @@ function TrackContent() {
                   </h2>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -179,6 +191,13 @@ function TrackContent() {
                     <ThumbsUpIcon size={14} className="text-teal-600" />
                     Upvote ({selectedIssue.upvotes || 0})
                   </Button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveProblem(selectedIssue.id)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all"
+                  >
+                    🗑️ Remove / Mark Fixed
+                  </button>
                   <StatusBadge status={selectedIssue.status} />
                 </div>
               </div>
@@ -239,7 +258,6 @@ function TrackContent() {
                   </span>
                   <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 space-y-2 text-xs">
                     <p><span className="font-semibold text-slate-500">Location:</span> {selectedIssue.location.address}</p>
-                    <p><span className="font-semibold text-slate-500">Ward:</span> {selectedIssue.location.ward}</p>
                     <p><span className="font-semibold text-slate-500">Assigned Department:</span> {selectedIssue.department_name || 'Triage Ongoing'}</p>
                     <p><span className="font-semibold text-slate-500">Field Officer:</span> {selectedIssue.assigned_officer_name || 'Allocating crew'}</p>
                     <div className="flex gap-2 pt-1">

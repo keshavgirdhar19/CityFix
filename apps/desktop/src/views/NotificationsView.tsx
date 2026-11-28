@@ -5,7 +5,7 @@ export default function NotificationsView() {
   const alerts = [
     { title: 'Pipeline Segment Replaced', desc: 'Jal Board completed repair at Connaught Place Inner Circle.', time: '2h ago' },
     { title: '+50 Karma Credited', desc: 'Your reported road surface depression was triaged by PWD.', time: '5h ago' },
-    { title: 'Monsoon Desilting Notice', desc: 'Drainage Board active in Mayur Vihar Ward 105.', time: '1d ago' },
+    { title: 'Drainage Desilting Notice', desc: 'Stormwater inspection crew active on east corridor.', time: '1d ago' },
   ];
 
   return (

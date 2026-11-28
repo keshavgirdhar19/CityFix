@@ -11,11 +11,12 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const [role, setRole] = useState<'citizen' | 'admin'>('citizen');
 
-  // Citizen credentials (optional)
-  const [citizenEmail, setCitizenEmail] = useState('citizen@cityfix.org');
-  const [citizenPassword, setCitizenPassword] = useState('password123');
+  // Citizen credentials
+  const [citizenEmail, setCitizenEmail] = useState('');
+  const [citizenPassword, setCitizenPassword] = useState('');
+  const [citizenError, setCitizenError] = useState<string | null>(null);
 
-  // Admin credentials (required)
+  // Admin credentials (server-side verified)
   const [adminUsername, setAdminUsername] = useState('admin');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminError, setAdminError] = useState<string | null>(null);
@@ -33,14 +34,35 @@ function LoginForm() {
     router.push('/map');
   };
 
-  const handleCitizenLogin = (e: React.FormEvent) => {
+  const handleCitizenLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCitizenError(null);
     setLoading(true);
-    setTimeout(() => {
-      apiClient.setCurrentUserRole('citizen');
-      setLoading(false);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: citizenEmail,
+          email: citizenEmail,
+          password: citizenPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setCitizenError(data.error || 'Invalid email or password.');
+        return;
+      }
+      if (data.user) {
+        apiClient.setCurrentUserProfile(data.user);
+      }
       router.push('/dashboard');
-    }, 400);
+      router.refresh();
+    } catch {
+      setCitizenError('Connection to server failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAdminLogin = async (e: React.FormEvent) => {
@@ -67,7 +89,7 @@ function LoginForm() {
       } else {
         setAdminError(data.error || '❌ Invalid admin credentials. Server-side verification failed.');
       }
-    } catch (err: any) {
+    } catch {
       setAdminError('❌ Connection to server failed. Please check network.');
     } finally {
       setLoading(false);
@@ -96,6 +118,7 @@ function LoginForm() {
             onClick={() => {
               setRole('citizen');
               setAdminError(null);
+              setCitizenError(null);
             }}
             className={`py-2.5 px-3 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 ${
               role === 'citizen'
@@ -110,6 +133,7 @@ function LoginForm() {
             onClick={() => {
               setRole('admin');
               setAdminError(null);
+              setCitizenError(null);
             }}
             className={`py-2.5 px-3 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 ${
               role === 'admin'
@@ -126,63 +150,79 @@ function LoginForm() {
           <div className="space-y-5 animate-in fade-in duration-200">
             <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-slate-800 dark:text-slate-200 space-y-2">
               <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                <span>🟢</span> No Login Required for Citizens
+                <span>🟢</span> Instant Citizen Access or Account Sign In
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                As a citizen, you do <strong className="text-slate-900 dark:text-white">NOT need an account or password</strong> to explore the live city map, calculate safest routes, report road hazards, or remove fixed issues.
+                Citizens can use the map, emergency services router, report hazards, and remove fixed issues immediately — or sign in with an account.
               </p>
             </div>
 
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={handleCitizenGuestContinue}
-                className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-2 hover:scale-[1.01]"
+                className="py-3 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-1.5"
               >
-                <span>🗺️</span> Continue as Citizen (No Login Required)
+                <span>🗺️</span> Guest Map Access
               </button>
-
-              <div className="relative flex py-2 items-center">
-                <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
-                <span className="flex-shrink mx-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Optional Citizen Login
-                </span>
-                <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
-              </div>
-
-              <form onSubmit={handleCitizenLogin} className="space-y-3 pt-1">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                    Email Address (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    value={citizenEmail}
-                    onChange={e => setCitizenEmail(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                    Password (Optional)
-                  </label>
-                  <input
-                    type="password"
-                    value={citizenPassword}
-                    onChange={e => setCitizenPassword(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 mt-1"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  loading={loading}
-                  className="w-full text-xs font-bold py-2.5"
-                >
-                  Sign In to View Personal Dashboard & History
-                </Button>
-              </form>
+              <Link
+                href="/signup"
+                className="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-1.5"
+              >
+                <span>✨</span> Create Account (Sign Up)
+              </Link>
             </div>
+
+            <div className="relative flex py-1 items-center">
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+              <span className="flex-shrink mx-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                Citizen Account Sign In
+              </span>
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+            </div>
+
+            {citizenError && (
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500 text-rose-500 dark:text-rose-400 text-xs font-bold">
+                {citizenError}
+              </div>
+            )}
+
+            <form onSubmit={handleCitizenLogin} className="space-y-3">
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  Username or Email
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="username or you@example.com"
+                  value={citizenEmail}
+                  onChange={e => setCitizenEmail(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 mt-1"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  placeholder="Enter your password"
+                  value={citizenPassword}
+                  onChange={e => setCitizenPassword(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 mt-1"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="outline"
+                loading={loading}
+                className="w-full text-xs font-bold py-2.5"
+              >
+                Sign In to Citizen Account
+              </Button>
+            </form>
           </div>
         )}
 
@@ -194,7 +234,7 @@ function LoginForm() {
                 <span>🔒</span> Protected Municipal Administration Portal
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Authorized municipal commissioners and supervisors only. Valid username and password credentials are strictly required.
+                Authorized municipal commissioners and supervisors only. Valid username and password credentials are verified strictly on the server.
               </p>
             </div>
 
@@ -212,7 +252,7 @@ function LoginForm() {
                 <input
                   type="text"
                   required
-                  placeholder="admin or admin@cityfix.gov.in"
+                  placeholder="admin"
                   value={adminUsername}
                   onChange={e => setAdminUsername(e.target.value)}
                   className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 mt-1 font-mono"

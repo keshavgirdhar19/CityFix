@@ -34,7 +34,7 @@ export default function Footer() {
               <li><Link href="/ai-detect" className="hover:text-teal-600">AI Vision Diagnostic</Link></li>
               <li><Link href="/track" className="hover:text-teal-600">Track Complaint</Link></li>
               <li><Link href="/map" className="hover:text-teal-600">Live City GIS Map</Link></li>
-              <li><Link href="/leaderboard" className="hover:text-teal-600">Ward Leaderboard</Link></li>
+              <li><Link href="/leaderboard" className="hover:text-teal-600">Community Leaderboard</Link></li>
             </ul>
           </div>
 
@@ -46,7 +46,7 @@ export default function Footer() {
             <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
               <li><Link href="/admin" className="hover:text-teal-600">Administrator Console</Link></li>
               <li><Link href="/transparency" className="hover:text-teal-600">Municipal Transparency</Link></li>
-              <li><Link href="/analytics" className="hover:text-teal-600">Ward Health Scorecard</Link></li>
+              <li><Link href="/analytics" className="hover:text-teal-600">Analytics Scorecard</Link></li>
               <li><Link href="/initiatives" className="hover:text-teal-600">Community Drives</Link></li>
             </ul>
           </div>

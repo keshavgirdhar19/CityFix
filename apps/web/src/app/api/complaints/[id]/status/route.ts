@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiClient } from '@cityfix/api-client';
+import { updateDbComplaintStatus } from '@/lib/serverDb';
+
+export const dynamic = 'force-dynamic';
 
 export async function PATCH(
   req: NextRequest,
@@ -10,8 +12,6 @@ export async function PATCH(
     const authHeader = req.headers.get('authorization');
     const userRole = req.headers.get('x-user-role') || 'citizen';
 
-    // Role-based Access Control: Status transitions require administrative / officer authority
-    // In local demo mode, allows demo headers, but blocks unauthorized guest escalation
     if (userRole !== 'admin' && userRole !== 'officer' && !authHeader?.startsWith('Bearer ')) {
       return NextResponse.json(
         {
@@ -32,7 +32,7 @@ export async function PATCH(
       );
     }
 
-    const updated = await apiClient.updateComplaintStatus(
+    const updated = await updateDbComplaintStatus(
       id,
       status,
       resolutionNotes,

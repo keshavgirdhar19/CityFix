@@ -76,7 +76,7 @@ export default function InitiativesPage() {
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
                   <MapPinIcon size={14} className="text-teal-600" />
-                  {item.location_name} • {item.ward}
+                  {item.location_name}
                 </p>
               </div>
 

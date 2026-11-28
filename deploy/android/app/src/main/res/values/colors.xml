@@ -2,5 +2,6 @@
 <resources>
     <color name="colorPrimary">#0f172a</color>
     <color name="colorPrimaryDark">#020617</color>
-    <color name="colorAccent">#38bdf8</color>
+    <color name="colorAccent">#0d9488</color>
+    <color name="colorBgLight">#f1f5f9</color>
 </resources>

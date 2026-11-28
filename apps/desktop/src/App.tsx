@@ -21,6 +21,7 @@ import NotificationsView from './views/NotificationsView';
 import TransparencyView from './views/TransparencyView';
 import OfflineDraftsView from './views/OfflineDraftsView';
 import SettingsView from './views/SettingsView';
+import AccountView from './views/AccountView';
 
 export type DesktopNavId =
   | 'overview'
@@ -33,6 +34,7 @@ export type DesktopNavId =
   | 'notifications'
   | 'transparency'
   | 'drafts'
+  | 'account'
   | 'settings';
 
 export default function App() {
@@ -66,6 +68,7 @@ export default function App() {
     { id: 'analytics', label: 'Analytics', icon: <CheckCircleIcon size={18} /> },
     { id: 'notifications', label: 'Notifications', icon: <BellIcon size={18} /> },
     { id: 'transparency', label: 'Transparency', icon: <ShieldIcon size={18} /> },
+    { id: 'account', label: 'Citizen Sign Up / Login', icon: <ShieldIcon size={18} /> },
     { id: 'settings', label: 'Settings', icon: <RefreshCwIcon size={18} /> },
   ];
 
@@ -200,6 +203,7 @@ export default function App() {
           {activeView === 'notifications' && <NotificationsView />}
           {activeView === 'transparency' && <TransparencyView />}
           {activeView === 'drafts' && <OfflineDraftsView onNavigate={v => setActiveView(v as any)} />}
+          {activeView === 'account' && <AccountView />}
           {activeView === 'settings' && <SettingsView />}
         </main>
       </div>

@@ -10,3 +10,6 @@ database/
 .git
 node_modules
 .next
+.vercel
+.env.local
+apps/web/.env.local

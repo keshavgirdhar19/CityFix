@@ -68,7 +68,6 @@ export default function AIDetectView({ onNavigate }: { onNavigate: (view: string
           lat: 28.6139,
           lng: 77.2090,
           address: 'Verified via CityFix Desktop AI Triage',
-          ward: 'Ward 101',
         },
       });
       setSubmittedId(created.tracking_id);

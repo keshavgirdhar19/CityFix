@@ -27,6 +27,12 @@ export default function OverviewView({ onNavigate }: { onNavigate: (view: string
   const resolved = complaints.filter(c => c.status === 'resolved').length;
   const critical = complaints.filter(c => c.severity === 'critical' && c.status !== 'resolved').length;
 
+  const handleRemove = async (id: string) => {
+    if (!window.confirm('Remove this resolved problem from map and database?')) return;
+    await apiClient.deleteComplaint(id);
+    setComplaints(prev => prev.filter(c => c.id !== id && c.tracking_id !== id));
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -34,13 +40,13 @@ export default function OverviewView({ onNavigate }: { onNavigate: (view: string
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/10 text-teal-400 border border-teal-500/20 mb-2">
             <ShieldIcon size={12} />
-            CityFix Desktop Operations Hub
+            CityFix Citizen Operations Hub
           </div>
           <h1 className="text-2xl font-black text-white">
-            Civic Management Command Center
+            Civic Safety & Navigation Center
           </h1>
           <p className="text-xs text-slate-400 mt-1 max-w-xl">
-            Unified desktop workspace for municipal dispatch, emergency hazard triage, field crew allocation, and real-time citizen feedback.
+            Pin problems onto the live persistent map, redirect immediately to the nearest hospitals or police stations, and remove issues once fixed.
           </p>
         </div>
 
@@ -77,7 +83,7 @@ export default function OverviewView({ onNavigate }: { onNavigate: (view: string
         <StatCard
           title="Active Complaints"
           value={total}
-          subtitle="Monitored across 8 wards"
+          subtitle="Live shared server issues"
           icon={<ShieldIcon size={20} className="text-teal-400" />}
           className="bg-slate-900/90 border-slate-800 text-white"
         />
@@ -113,10 +119,10 @@ export default function OverviewView({ onNavigate }: { onNavigate: (view: string
               Live Priority Dispatch Queue
             </h3>
             <button
-              onClick={() => onNavigate('management')}
+              onClick={() => onNavigate('city_map')}
               className="text-xs text-teal-400 hover:underline font-bold"
             >
-              Open Full Management Console →
+              Open Live Map →
             </button>
           </div>
 
@@ -133,35 +139,49 @@ export default function OverviewView({ onNavigate }: { onNavigate: (view: string
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {complaints.slice(0, 5).map(c => (
-                  <tr key={c.id} className="hover:bg-slate-800/40">
-                    <td className="p-3 font-mono font-bold text-teal-400">
-                      {c.tracking_id}
-                    </td>
-                    <td className="p-3 font-medium text-slate-200 max-w-xs truncate">
-                      {c.title}
-                    </td>
-                    <td className="p-3">
-                      <CategoryBadge category={c.category} />
-                    </td>
-                    <td className="p-3">
-                      <span className="capitalize font-bold text-slate-300">
-                        {c.severity}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      <StatusBadge status={c.status} />
-                    </td>
-                    <td className="p-3 text-right">
-                      <button
-                        onClick={() => onNavigate('management')}
-                        className="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300"
-                      >
-                        Manage
-                      </button>
+                {complaints.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-6 text-center text-slate-500">
+                      No active problems pinned in database. Click "+ New Issue Report" or open City Map to report an issue.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  complaints.map(c => (
+                    <tr key={c.id} className="hover:bg-slate-800/40">
+                      <td className="p-3 font-mono font-bold text-teal-400">
+                        {c.tracking_id}
+                      </td>
+                      <td className="p-3 font-medium text-slate-200 max-w-xs truncate">
+                        {c.title}
+                      </td>
+                      <td className="p-3">
+                        <CategoryBadge category={c.category} />
+                      </td>
+                      <td className="p-3">
+                        <span className="capitalize font-bold text-slate-300">
+                          {c.severity}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <StatusBadge status={c.status} />
+                      </td>
+                      <td className="p-3 text-right space-x-1">
+                        <button
+                          onClick={() => onNavigate('city_map')}
+                          className="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300"
+                        >
+                          Map
+                        </button>
+                        <button
+                          onClick={() => handleRemove(c.id)}
+                          className="px-2 py-1 rounded text-xs bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white font-bold"
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </Card>
@@ -206,7 +226,7 @@ export default function OverviewView({ onNavigate }: { onNavigate: (view: string
                   <ShieldIcon size={14} /> GIS Spatial Layer
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Inspect ward boundary clusters and road surface damage hotspots.
+                  Inspect live issue clusters and road surface damage hotspots.
                 </p>
               </button>
             </div>

@@ -40,7 +40,6 @@ export function printDesktopReport(complaints: any[]) {
               <th>Category</th>
               <th>Severity</th>
               <th>Status</th>
-              <th>Ward</th>
               <th>Department</th>
             </tr>
           </thead>
@@ -54,7 +53,6 @@ export function printDesktopReport(complaints: any[]) {
                 <td>${c.category}</td>
                 <td>${c.severity}</td>
                 <td>${c.status}</td>
-                <td>${c.location?.ward || ''}</td>
                 <td>${c.department_name || 'Triage'}</td>
               </tr>
             `

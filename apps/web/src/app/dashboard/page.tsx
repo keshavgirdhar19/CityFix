@@ -44,14 +44,14 @@ export default function DashboardPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-white/20 text-white border border-white/20">
-              Citizen Profile: {user.ward}
+              @{user.username || 'citizen'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black">
-            Welcome back, {user.full_name}
+            Welcome back, {user.username || user.email}
           </h1>
           <p className="text-xs sm:text-sm text-teal-100 max-w-xl">
-            You are ranked <strong className="text-white">#4 in {user.ward}</strong> this month with{' '}
+            Signed in as <strong className="text-white">{user.email}</strong> with{' '}
             <strong className="text-white">{totalPoints} Civic Karma Points</strong>.
           </p>
         </div>

@@ -4,11 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { apiClient } from '@cityfix/api-client';
+import { Complaint } from '@cityfix/types';
 import {
   BellIcon,
   ShieldIcon,
   SparklesIcon,
-  MapPinIcon,
   AlertTriangleIcon,
 } from '@cityfix/ui';
 
@@ -16,6 +16,8 @@ export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userRole, setUserRole] = useState<'citizen' | 'admin'>('citizen');
+  const [signedInUser, setSignedInUser] = useState<{ username?: string; email: string } | null>(null);
+  const [recentComplaints, setRecentComplaints] = useState<Complaint[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
 
   React.useEffect(() => {
@@ -33,32 +35,42 @@ export default function Navbar() {
         setUserRole('citizen');
         apiClient.setCurrentUserRole('citizen');
       });
+
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(res => res.json())
+      .then(data => {
+        if (data?.authenticated && data.user) {
+          setSignedInUser(data.user);
+          apiClient.setCurrentUserProfile(data.user);
+        } else {
+          setSignedInUser(null);
+        }
+      })
+      .catch(() => setSignedInUser(null));
+
+    apiClient
+      .getComplaints()
+      .then(list => setRecentComplaints(list.slice(0, 4)))
+      .catch(() => {});
   }, [pathname]);
 
-  const toggleRole = () => {
-    if (userRole === 'admin') {
-      fetch('/api/admin/logout', { method: 'POST' }).finally(() => {
-        setUserRole('citizen');
-        apiClient.setCurrentUserRole('citizen');
-        window.location.href = '/login';
-      });
-    } else {
-      window.location.href = '/login?role=admin';
-    }
+  const handleCitizenLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      setSignedInUser(null);
+      window.location.href = '/';
+    } catch {}
   };
 
   const navLinks = [
     { href: '/', label: 'Home' },
-    { href: '/dashboard', label: 'Citizen Dashboard' },
+    { href: '/dashboard', label: 'Dashboard' },
     { href: '/report', label: 'Report Issue' },
-    { href: '/ai-detect', label: 'AI Vision Detect', highlight: true },
+    { href: '/ai-detect', label: 'AI Vision', highlight: true },
     { href: '/map', label: 'City Map' },
-    { href: '/track', label: 'Track Issue' },
-    { href: '/leaderboard', label: 'Community' },
+    { href: '/track', label: 'Track' },
     { href: '/analytics', label: 'Analytics' },
-    { href: '/initiatives', label: 'Cleanup Drives' },
-    { href: '/transparency', label: 'Transparency' },
-    { href: '/admin', label: 'Admin Console', adminOnly: true },
+    { href: '/admin', label: 'Admin', adminOnly: true },
   ];
 
   return (
@@ -86,14 +98,14 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Links */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
+          <nav className="hidden lg:flex items-center gap-1">
             {navLinks.map(link => {
               const isActive = pathname === link.href;
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     isActive
                       ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 font-bold'
                       : link.highlight
@@ -113,29 +125,54 @@ export default function Navbar() {
           </nav>
 
           {/* Right Action Bar */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* APK Download & Roles */}
+          <div className="flex items-center gap-2">
+            {/* APK Download */}
             <a
               href="/CityFix.apk"
               download="CityFix.apk"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-all"
-              title="Download Standalone Android APK (10.8 MB)"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-all"
+              title="Download Standalone Android APK"
             >
               <span>📱</span>
-              <span className="hidden sm:inline">Download</span> APK
+              <span className="hidden xl:inline">APK</span>
             </a>
 
-            {/* Quick Role Switcher Button */}
-            <Link
-              href="/login"
-              title="Switch Portal or Login"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all shadow-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-teal-500"
-            >
-              <span className={`w-2 h-2 rounded-full ${userRole === 'admin' ? 'bg-amber-500 animate-pulse' : 'bg-teal-500'}`} />
-              <span className="hidden sm:inline">Portal:</span> {userRole === 'admin' ? 'Admin' : 'Citizen'}
-            </Link>
+            {/* Auth Actions: Sign Up / Log In or Signed-in User */}
+            {signedInUser ? (
+              <div className="flex items-center gap-1.5">
+                <Link
+                  href="/dashboard"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/30 max-w-[130px] truncate"
+                  title={signedInUser.email}
+                >
+                  👤 @{signedInUser.username || signedInUser.email}
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleCitizenLogout}
+                  className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <Link
+                  href="/signup"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-all"
+                >
+                  Sign Up
+                </Link>
+                <Link
+                  href="/login"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-teal-500 transition-all"
+                >
+                  {userRole === 'admin' ? 'Admin' : 'Log In'}
+                </Link>
+              </div>
+            )}
 
-            {/* Notifications */}
+            {/* Live Pinned Alerts Bell */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
@@ -143,36 +180,47 @@ export default function Navbar() {
                 aria-label="Notifications"
               >
                 <BellIcon size={18} />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+                {recentComplaints.length > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+                )}
               </button>
 
               {showNotifications && (
                 <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3 z-50">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Live Notifications
+                      Live Map Pins ({recentComplaints.length})
                     </span>
-                    <span className="text-[10px] text-teal-600 font-semibold cursor-pointer">
-                      Mark all read
-                    </span>
+                    <Link
+                      href="/map"
+                      onClick={() => setShowNotifications(false)}
+                      className="text-[10px] text-teal-600 font-semibold hover:underline"
+                    >
+                      Open Map →
+                    </Link>
                   </div>
                   <div className="mt-2 space-y-2 text-xs">
-                    <div className="p-2 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-100 dark:border-teal-900">
-                      <p className="font-semibold text-teal-900 dark:text-teal-200">
-                        Pothole Fixed (CFX-DEL-2024-0104)
+                    {recentComplaints.length === 0 ? (
+                      <p className="text-slate-500 dark:text-slate-400 text-[11px] py-3 text-center">
+                        No active problems pinned on map right now.
                       </p>
-                      <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
-                        Jal Board completed repair at Connaught Place Inner Circle.
-                      </p>
-                    </div>
-                    <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
-                      <p className="font-semibold text-slate-800 dark:text-slate-200">
-                        +50 Points Earned!
-                      </p>
-                      <p className="text-slate-500 text-[11px]">
-                        Your report at Karol Bagh was verified by the municipal inspector.
-                      </p>
-                    </div>
+                    ) : (
+                      recentComplaints.map(c => (
+                        <Link
+                          key={c.id}
+                          href="/map"
+                          onClick={() => setShowNotifications(false)}
+                          className="block p-2 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-slate-100 dark:border-slate-700"
+                        >
+                          <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                            {c.title}
+                          </p>
+                          <p className="text-slate-500 dark:text-slate-400 text-[10px] mt-0.5 truncate">
+                            {c.tracking_id} • {c.location?.address || 'Map Pin'}
+                          </p>
+                        </Link>
+                      ))
+                    )}
                   </div>
                 </div>
               )}
@@ -181,10 +229,10 @@ export default function Navbar() {
             {/* Quick Report CTA */}
             <Link
               href="/report"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-all"
+              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-all"
             >
-              <AlertTriangleIcon size={15} />
-              Report Issue
+              <AlertTriangleIcon size={14} />
+              Report
             </Link>
 
             {/* Mobile Hamburger */}
@@ -216,14 +264,21 @@ export default function Navbar() {
                 {link.label}
               </Link>
             ))}
-            <div className="pt-2">
+            <div className="pt-2 flex gap-2">
+              <Link
+                href="/signup"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex-1 flex items-center justify-center py-2.5 rounded-lg text-sm font-bold bg-indigo-600 text-white"
+              >
+                Sign Up
+              </Link>
               <Link
                 href="/report"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold bg-teal-600 text-white"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold bg-teal-600 text-white"
               >
                 <AlertTriangleIcon size={16} />
-                Report Civic Issue
+                Report Issue
               </Link>
             </div>
           </div>

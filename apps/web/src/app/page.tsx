@@ -18,18 +18,13 @@ import CivicMap from '@/components/CivicMap';
 
 export default function LandingPage() {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [stats, setStats] = useState({
-    resolved: 1420,
-    activeCitizens: 8450,
-    avgHours: 28,
-    healthScore: 84,
-  });
 
   useEffect(() => {
     apiClient.getComplaints().then(data => setComplaints(data));
   }, []);
 
   const resolvedShowcase = complaints.filter(c => c.status === 'resolved');
+  const activeCount = complaints.filter(c => c.status !== 'resolved').length;
 
   return (
     <div className="space-y-20 pb-20 overflow-hidden">
@@ -40,7 +35,7 @@ export default function LandingPage() {
           <div className="text-center max-w-3xl mx-auto space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 shadow-sm">
               <SparklesIcon size={14} className="text-teal-500" />
-              AI-Powered Civic Management Ecosystem
+              Persistent Civic Mapping & Emergency Navigation
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
@@ -51,31 +46,30 @@ export default function LandingPage() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-              Empowering citizens to report, track, and resolve urban infrastructure problems in real-time.
-              Backed by Google Gemini vision AI, transparent GIS mapping, and direct municipal officer dispatch.
+              Pin urban problems onto a live worldwide map, route safely around hazards, redirect instantly to the nearest hospitals and police stations, and remove resolved issues when fixed.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
               <Link
-                href="/report"
+                href="/map"
                 className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-sm bg-teal-600 hover:bg-teal-700 text-white shadow-lg shadow-teal-600/25 transition-all flex items-center justify-center gap-2"
+              >
+                <MapPinIcon size={18} />
+                Open Live Map & Emergency Nav
+              </Link>
+              <Link
+                href="/report"
+                className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-sm bg-rose-600 hover:bg-rose-700 text-white shadow-lg shadow-rose-600/25 transition-all flex items-center justify-center gap-2"
               >
                 <AlertTriangleIcon size={18} />
                 Report Civic Issue
               </Link>
               <Link
-                href="/ai-detect"
-                className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2"
-              >
-                <SparklesIcon size={18} />
-                AI Image Diagnostic
-              </Link>
-              <Link
-                href="/map"
+                href="/signup"
                 className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-sm bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition-all flex items-center justify-center gap-2"
               >
-                <MapPinIcon size={18} />
-                Explore City Map
+                <ShieldIcon size={18} />
+                Sign Up Free
               </Link>
             </div>
 
@@ -89,15 +83,15 @@ export default function LandingPage() {
               >
                 <span className="text-lg">📱</span>
                 <div className="text-left">
-                  <p className="text-[10px] uppercase font-bold text-indigo-200">Android Release</p>
-                  <p className="text-xs font-black">Download Standalone APK (10.8 MB)</p>
+                  <p className="text-[10px] uppercase font-bold text-indigo-200">Android Native Release</p>
+                  <p className="text-xs font-black">Download Standalone APK</p>
                 </div>
               </a>
               <div className="px-5 py-3 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 text-xs font-bold flex items-center gap-2">
                 <span className="text-lg">💻</span>
                 <div className="text-left">
                   <p className="text-[10px] uppercase font-bold text-slate-400">Windows Release</p>
-                  <p className="text-xs font-black text-white">Standalone EXE (188 MB in /deploy)</p>
+                  <p className="text-xs font-black text-white">Standalone PC EXE (in /deploy)</p>
                 </div>
               </div>
             </div>
@@ -105,36 +99,32 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 2. CIVIC KPI METRICS */}
+      {/* 2. LIVE DATABASE KPI METRICS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Issues Resolved"
-            value={`${stats.resolved}+`}
-            subtitle="Verified with photo evidence"
+            title="Pinned Map Problems"
+            value={`${complaints.length}`}
+            subtitle="Stored persistently in database"
+            icon={<AlertTriangleIcon size={24} className="text-rose-500" />}
+          />
+          <StatCard
+            title="Active Open Issues"
+            value={`${activeCount}`}
+            subtitle="Awaiting community or crew fix"
+            icon={<ClockIcon size={24} className="text-amber-500" />}
+          />
+          <StatCard
+            title="Resolved Issues"
+            value={`${resolvedShowcase.length}`}
+            subtitle="Verified repairs"
             icon={<CheckCircleIcon size={24} className="text-emerald-500" />}
-            trend={{ value: '+14% this month', positive: true }}
           />
           <StatCard
-            title="Avg Resolution Time"
-            value={`${stats.avgHours} hrs`}
-            subtitle="SLA compliance: 92.4%"
-            icon={<ClockIcon size={24} className="text-teal-500" />}
-            trend={{ value: '-6 hrs faster', positive: true }}
-          />
-          <StatCard
-            title="Active Citizens"
-            value={`${stats.activeCitizens.toLocaleString()}`}
-            subtitle="Participating across 8 wards"
-            icon={<ShieldIcon size={24} className="text-indigo-500" />}
-            trend={{ value: '+320 this week', positive: true }}
-          />
-          <StatCard
-            title="City Health Index"
-            value={`${stats.healthScore}/100`}
-            subtitle="Overall infrastructure rating"
-            icon={<SparklesIcon size={24} className="text-amber-500" />}
-            trend={{ value: '+3.2 pts', positive: true }}
+            title="Emergency Services"
+            value="Live GPS"
+            subtitle="Nearest Hospitals, Police & Fire"
+            icon={<ShieldIcon size={24} className="text-teal-500" />}
           />
         </div>
       </section>
@@ -159,7 +149,14 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <CivicMap complaints={complaints} height="420px" />
+          <CivicMap
+            complaints={complaints}
+            height="420px"
+            onRemoveComplaint={async (id) => {
+              await apiClient.deleteComplaint(id);
+              setComplaints(prev => prev.filter(c => c.id !== id && c.tracking_id !== id));
+            }}
+          />
         </div>
       </section>
 
@@ -264,7 +261,7 @@ export default function LandingPage() {
                   {issue.title}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {issue.location.address} • {issue.location.ward}
+                  {issue.location.address}
                 </p>
 
                 <div className="grid grid-cols-2 gap-3 pt-2">

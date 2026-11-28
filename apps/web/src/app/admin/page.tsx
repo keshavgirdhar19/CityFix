@@ -210,7 +210,7 @@ export default function AdminPage() {
             href="/analytics"
             className="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
           >
-            View Ward Analytics →
+            View Analytics →
           </Link>
           <button
             onClick={handleAdminLogout}
@@ -329,7 +329,7 @@ export default function AdminPage() {
                   <th className="p-3.5">Issue Title</th>
                   <th className="p-3.5">Category</th>
                   <th className="p-3.5">Severity</th>
-                  <th className="p-3.5">Ward / Address</th>
+                  <th className="p-3.5">Address</th>
                   <th className="p-3.5">Status</th>
                   <th className="p-3.5">Assigned Officer</th>
                   <th className="p-3.5 text-right">Actions</th>
@@ -358,7 +358,7 @@ export default function AdminPage() {
                       <SeverityBadge severity={item.severity} />
                     </td>
                     <td className="p-3.5 text-slate-500 max-w-xs truncate">
-                      {item.location.ward} • {item.location.address}
+                      {item.location.address}
                     </td>
                     <td className="p-3.5">
                       <StatusBadge status={item.status} />

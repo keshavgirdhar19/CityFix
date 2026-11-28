@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
@@ -38,9 +37,15 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         void onAmenityClick(CivicAmenity amenity);
     }
 
-    private double centerLat = 28.6139; // Default: Central Delhi
+    public interface OnMapClickListener {
+        void onMapClick(double lat, double lng);
+    }
+
+    private final float density;
+
+    private double centerLat = 28.6139;
     private double centerLng = 77.2090;
-    private float zoom = 14.5f;
+    private float zoom = 14.2f;
 
     private double userLat = 0.0;
     private double userLng = 0.0;
@@ -62,10 +67,6 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
     private OnMarkerClickListener markerClickListener;
     private OnMapClickListener mapClickListener;
 
-    public interface OnMapClickListener {
-        void onMapClick(double lat, double lng);
-    }
-
     // Drawing paints
     private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -73,12 +74,14 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
     private final Paint routeInnerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint markerBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint markerBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint markerShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gpsPulsePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gpsCorePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    // Tile management
     private static final int TILE_SIZE = 256;
     private final LruCache<String, Bitmap> tileCache;
     private final Set<String> pendingTiles = Collections.synchronizedSet(new HashSet<>());
@@ -86,7 +89,6 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private File cacheDir;
 
-    // Gesture handling
     private final ScaleGestureDetector scaleDetector;
     private final GestureDetector gestureDetector;
     private float lastTouchX, lastTouchY;
@@ -99,10 +101,10 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
 
     public NativeMapView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        this.density = context.getResources().getDisplayMetrics().density;
 
-        // In-memory tile cache (approx 32MB)
         final int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024);
-        final int cacheSize = maxMemory / 8;
+        final int cacheSize = Math.max(4096, maxMemory / 8);
         tileCache = new LruCache<String, Bitmap>(cacheSize) {
             @Override
             protected int sizeOf(String key, Bitmap bitmap) {
@@ -111,7 +113,15 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         };
 
         try {
-            cacheDir = new File(context.getCacheDir(), "osm_tiles");
+            File oldCartoCache = new File(context.getCacheDir(), "map_tiles_v2");
+            if (oldCartoCache.exists()) {
+                File[] files = oldCartoCache.listFiles();
+                if (files != null) {
+                    for (File f : files) f.delete();
+                }
+                oldCartoCache.delete();
+            }
+            cacheDir = new File(context.getCacheDir(), "map_tiles_osm_v3");
             if (!cacheDir.exists()) cacheDir.mkdirs();
         } catch (Exception e) {
             e.printStackTrace();
@@ -136,32 +146,46 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         initPaints();
     }
 
+    private float dpF(float dpVal) {
+        return dpVal * density;
+    }
+
     private void initPaints() {
-        gridPaint.setColor(0xff1e293b);
-        gridPaint.setStrokeWidth(1.5f);
+        gridPaint.setColor(0xffd8dde6);
+        gridPaint.setStrokeWidth(dpF(1f));
         gridPaint.setStyle(Paint.Style.STROKE);
 
-        routeOuterPaint.setColor(0x801e40af);
-        routeOuterPaint.setStrokeWidth(22f);
+        routeOuterPaint.setColor(0x991e40af);
+        routeOuterPaint.setStrokeWidth(dpF(9f));
         routeOuterPaint.setStyle(Paint.Style.STROKE);
         routeOuterPaint.setStrokeCap(Paint.Cap.ROUND);
         routeOuterPaint.setStrokeJoin(Paint.Join.ROUND);
 
         routeInnerPaint.setColor(0xff2563eb);
-        routeInnerPaint.setStrokeWidth(13f);
+        routeInnerPaint.setStrokeWidth(dpF(5.5f));
         routeInnerPaint.setStyle(Paint.Style.STROKE);
         routeInnerPaint.setStrokeCap(Paint.Cap.ROUND);
         routeInnerPaint.setStrokeJoin(Paint.Join.ROUND);
 
         markerBgPaint.setStyle(Paint.Style.FILL);
         markerBorderPaint.setStyle(Paint.Style.STROKE);
-        markerBorderPaint.setStrokeWidth(3f);
+        markerBorderPaint.setStrokeWidth(dpF(2.2f));
+        markerShadowPaint.setColor(0x44000000);
+        markerShadowPaint.setStyle(Paint.Style.FILL);
 
         textPaint.setColor(Color.WHITE);
-        textPaint.setTextSize(32f);
+        textPaint.setTextSize(dpF(14f));
         textPaint.setTextAlign(Paint.Align.CENTER);
 
-        gpsPulsePaint.setColor(0x403b82f6);
+        labelBgPaint.setColor(0xe60f172a);
+        labelBgPaint.setStyle(Paint.Style.FILL);
+
+        labelTextPaint.setColor(Color.WHITE);
+        labelTextPaint.setTextSize(dpF(9.5f));
+        labelTextPaint.setTextAlign(Paint.Align.CENTER);
+        labelTextPaint.setFakeBoldText(true);
+
+        gpsPulsePaint.setColor(0x402563eb);
         gpsPulsePaint.setStyle(Paint.Style.FILL);
 
         gpsCorePaint.setColor(0xff2563eb);
@@ -169,11 +193,15 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
 
         arrowPaint.setColor(Color.WHITE);
         arrowPaint.setStyle(Paint.Style.FILL_AND_STROKE);
-        arrowPaint.setStrokeWidth(2f);
+        arrowPaint.setStrokeWidth(dpF(1.5f));
     }
 
     public void setMarkerClickListener(OnMarkerClickListener listener) {
         this.markerClickListener = listener;
+    }
+
+    public void setOnMapClickListener(OnMapClickListener listener) {
+        this.mapClickListener = listener;
     }
 
     public void setCenter(double lat, double lng) {
@@ -185,6 +213,14 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
     public void setZoom(float zoom) {
         this.zoom = Math.max(3.0f, Math.min(19.0f, zoom));
         invalidate();
+    }
+
+    public void zoomIn() {
+        setZoom(this.zoom + 1.0f);
+    }
+
+    public void zoomOut() {
+        setZoom(this.zoom - 1.0f);
     }
 
     public void setUserLocation(double lat, double lng) {
@@ -199,9 +235,7 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
 
     public void setCompassHeading(float degrees) {
         this.compassHeading = degrees;
-        if (isNavigating) {
-            invalidate();
-        }
+        if (isNavigating) invalidate();
     }
 
     public void setIsNavigating(boolean navigating) {
@@ -241,10 +275,6 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         invalidate();
     }
 
-    public void setOnMapClickListener(OnMapClickListener listener) {
-        this.mapClickListener = listener;
-    }
-
     public void setRoute(List<double[]> coords) {
         this.routeCoordinates = coords != null ? coords : new ArrayList<>();
         invalidate();
@@ -264,12 +294,12 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         if (userLat != 0.0 && userLng != 0.0) {
             this.centerLat = userLat;
             this.centerLng = userLng;
-            this.zoom = 15.5f;
+            this.zoom = 15.2f;
             invalidate();
         }
     }
 
-    // --- Spherical Mercator Projections ---
+    // --- Mercator Projections ---
     private double lngToTileX(double lng, int z) {
         return (lng + 180.0) / 360.0 * (1 << z);
     }
@@ -279,37 +309,45 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         return (1.0 - Math.log(Math.tan(rad) + 1.0 / Math.cos(rad)) / Math.PI) / 2.0 * (1 << z);
     }
 
+    private float getTileDisplayPx() {
+        return TILE_SIZE * Math.max(1.2f, density * 0.55f);
+    }
+
     private float latLngToScreenX(double lng, int width) {
         int intZoom = (int) Math.floor(zoom);
         double scale = Math.pow(2.0, zoom - intZoom);
-        double cX = lngToTileX(centerLng, intZoom) * TILE_SIZE * scale;
-        double pX = lngToTileX(lng, intZoom) * TILE_SIZE * scale;
+        double tilePx = getTileDisplayPx() * scale;
+        double cX = lngToTileX(centerLng, intZoom) * tilePx;
+        double pX = lngToTileX(lng, intZoom) * tilePx;
         return (float) (width / 2.0 + (pX - cX));
     }
 
     private float latLngToScreenY(double lat, int height) {
         int intZoom = (int) Math.floor(zoom);
         double scale = Math.pow(2.0, zoom - intZoom);
-        double cY = latToTileY(centerLat, intZoom) * TILE_SIZE * scale;
-        double pY = latToTileY(lat, intZoom) * TILE_SIZE * scale;
+        double tilePx = getTileDisplayPx() * scale;
+        double cY = latToTileY(centerLat, intZoom) * tilePx;
+        double pY = latToTileY(lat, intZoom) * tilePx;
         return (float) (height / 2.0 + (pY - cY));
     }
 
     private double screenToLng(float screenX, int width) {
         int intZoom = (int) Math.floor(zoom);
         double scale = Math.pow(2.0, zoom - intZoom);
-        double cX = lngToTileX(centerLng, intZoom) * TILE_SIZE * scale;
+        double tilePx = getTileDisplayPx() * scale;
+        double cX = lngToTileX(centerLng, intZoom) * tilePx;
         double pX = cX + (screenX - width / 2.0);
-        double tileX = pX / (TILE_SIZE * scale);
+        double tileX = pX / tilePx;
         return tileX / (1 << intZoom) * 360.0 - 180.0;
     }
 
     private double screenToLat(float screenY, int height) {
         int intZoom = (int) Math.floor(zoom);
         double scale = Math.pow(2.0, zoom - intZoom);
-        double cY = latToTileY(centerLat, intZoom) * TILE_SIZE * scale;
+        double tilePx = getTileDisplayPx() * scale;
+        double cY = latToTileY(centerLat, intZoom) * tilePx;
         double pY = cY + (screenY - height / 2.0);
-        double tileY = pY / (TILE_SIZE * scale);
+        double tileY = pY / tilePx;
         double n = Math.PI - 2.0 * Math.PI * tileY / (1 << intZoom);
         return Math.toDegrees(Math.atan(Math.sinh(n)));
     }
@@ -322,51 +360,36 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         int height = getHeight();
         if (width <= 0 || height <= 0) return;
 
-        // 1. Draw Map Canvas Background (Dark Modern Navy)
-        canvas.drawColor(0xff0b1120);
+        // Clean bright Google-Maps-style cartographic land background (never pitch-black!)
+        canvas.drawColor(0xffedeae2);
 
-        // 2. Render OpenStreetMap Raster Tiles
         drawTiles(canvas, width, height);
-
-        // 3. Render Route Polylines
         drawRoute(canvas, width, height);
 
-        // 4. Render Destination & Start Pins
-        if (hasDestination) {
-            float dx = latLngToScreenX(destLng, width);
-            float dy = latLngToScreenY(destLat, height);
-            drawDestinationPin(canvas, dx, dy);
-        }
         if (hasStartPoint) {
-            float sx = latLngToScreenX(startLng, width);
-            float sy = latLngToScreenY(startLat, height);
-            drawStartPin(canvas, sx, sy);
+            drawPin(canvas, latLngToScreenX(startLng, width), latLngToScreenY(startLat, height), 0xff059669);
+        }
+        if (hasDestination) {
+            drawPin(canvas, latLngToScreenX(destLng, width), latLngToScreenY(destLat, height), 0xffdc2626);
         }
 
-        // 5. Render Civic Problems / Hazard Markers
+        drawAmenities(canvas, width, height);
         drawProblems(canvas, width, height);
 
-        // 6. Render Civic Amenities (Petrol, Tolls, Police, CCTV)
-        drawAmenities(canvas, width, height);
-
-        // 7. Render Real-Time GPS User Beacon & Directional Arrow
         if (userLat != 0.0 && userLng != 0.0) {
-            float ux = latLngToScreenX(userLng, width);
-            float uy = latLngToScreenY(userLat, height);
-            drawGpsBeacon(canvas, ux, uy);
+            drawGpsBeacon(canvas, latLngToScreenX(userLng, width), latLngToScreenY(userLat, height));
         }
 
-        // Pulse animation loop
         long elapsed = System.currentTimeMillis() - pulseStartTime;
         if (elapsed > 1800) pulseStartTime = System.currentTimeMillis();
-        postInvalidateDelayed(60);
+        postInvalidateDelayed(80);
     }
 
     private void drawTiles(Canvas canvas, int width, int height) {
         int intZoom = (int) Math.floor(zoom);
         intZoom = Math.max(0, Math.min(19, intZoom));
         double scale = Math.pow(2.0, zoom - intZoom);
-        float scaledTileSize = (float) (TILE_SIZE * scale);
+        float scaledTileSize = (float) (getTileDisplayPx() * scale);
 
         double centerTileX = lngToTileX(centerLng, intZoom);
         double centerTileY = latToTileY(centerLat, intZoom);
@@ -385,7 +408,7 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
 
                 float left = (float) (width / 2.0 + (tx - centerTileX) * scaledTileSize);
                 float top = (float) (height / 2.0 + (ty - centerTileY) * scaledTileSize);
-                RectF destRect = new RectF(left, top, left + scaledTileSize, top + scaledTileSize);
+                RectF destRect = new RectF(left, top, left + scaledTileSize + 0.5f, top + scaledTileSize + 0.5f);
 
                 String tileKey = intZoom + "_" + wrappedX + "_" + ty;
                 Bitmap bmp = tileCache.get(tileKey);
@@ -393,7 +416,6 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
                 if (bmp != null) {
                     canvas.drawBitmap(bmp, null, destRect, tilePaint);
                 } else {
-                    // Draw subtle grid line
                     canvas.drawRect(destRect, gridPaint);
                     requestTile(intZoom, wrappedX, ty, tileKey);
                 }
@@ -408,7 +430,7 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         tileLoader.execute(() -> {
             Bitmap bmp = loadTileFromDisk(key);
             if (bmp == null) {
-                bmp = downloadTileFromOsm(z, x, y);
+                bmp = downloadTile(z, x, y);
                 if (bmp != null) saveTileToDisk(key, bmp);
             }
 
@@ -420,20 +442,21 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         });
     }
 
-    private Bitmap downloadTileFromOsm(int z, int x, int y) {
+    private Bitmap downloadTile(int z, int x, int y) {
+        String urlStr = "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png";
         try {
-            String urlStr = "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png";
             URL url = new URL(urlStr);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "CityFix-Android-Native/1.0 (OpenStreetMap Civic Safety)");
-            conn.setConnectTimeout(4000);
-            conn.setReadTimeout(4000);
+            conn.setRequestProperty("User-Agent", "CityFix-Android-Native/1.0 (+https://cityfix-civic.vercel.app)");
+            conn.setRequestProperty("Accept", "image/png,image/*");
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
             if (conn.getResponseCode() == 200) {
                 InputStream in = conn.getInputStream();
                 Bitmap b = BitmapFactory.decodeStream(in);
                 in.close();
-                return b;
+                if (b != null) return b;
             }
         } catch (Exception ignored) {}
         return null;
@@ -443,9 +466,7 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
         if (cacheDir == null) return null;
         try {
             File f = new File(cacheDir, key + ".png");
-            if (f.exists()) {
-                return BitmapFactory.decodeFile(f.getAbsolutePath());
-            }
+            if (f.exists()) return BitmapFactory.decodeFile(f.getAbsolutePath());
         } catch (Exception ignored) {}
         return null;
     }
@@ -477,185 +498,149 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
             }
         }
 
-        // Draw outer halo and inner vibrant line
         if (isNavigating) {
-            routeOuterPaint.setColor(0x80047857); // emerald glow
-            routeInnerPaint.setColor(0xff10b981); // emerald green
+            routeOuterPaint.setColor(0x99065f46);
+            routeInnerPaint.setColor(0xff10b981);
         } else {
-            routeOuterPaint.setColor(0x801e40af); // blue halo
-            routeInnerPaint.setColor(0xff2563eb); // electric blue
+            routeOuterPaint.setColor(0x991e40af);
+            routeInnerPaint.setColor(0xff2563eb);
         }
 
         canvas.drawPath(path, routeOuterPaint);
         canvas.drawPath(path, routeInnerPaint);
     }
 
-    private void drawDestinationPin(Canvas canvas, float x, float y) {
+    private void drawPin(Canvas canvas, float x, float y, int color) {
         Paint pinPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pinPaint.setColor(0xffea4335); // Google red
         pinPaint.setStyle(Paint.Style.FILL);
+        pinPaint.setColor(color);
 
-        // Pin shadow
-        Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        shadowPaint.setColor(0x66000000);
-        canvas.drawCircle(x, y + 4, 16f, shadowPaint);
+        canvas.drawCircle(x, y + dpF(2), dpF(8), markerShadowPaint);
+        float cy = y - dpF(16);
+        float r = dpF(11);
+        canvas.drawCircle(x, cy, r, pinPaint);
 
-        // Teardrop / Circle
-        canvas.drawCircle(x, y - 22, 18f, pinPaint);
-        Path pinTail = new Path();
-        pinTail.moveTo(x - 14, y - 16);
-        pinTail.lineTo(x + 14, y - 16);
-        pinTail.lineTo(x, y);
-        pinTail.close();
-        canvas.drawPath(pinTail, pinPaint);
+        Path tail = new Path();
+        tail.moveTo(x - dpF(8.5f), cy + dpF(5));
+        tail.lineTo(x + dpF(8.5f), cy + dpF(5));
+        tail.lineTo(x, y);
+        tail.close();
+        canvas.drawPath(tail, pinPaint);
 
-        // White core dot
         pinPaint.setColor(Color.WHITE);
-        canvas.drawCircle(x, y - 22, 7f, pinPaint);
-    }
-
-    private void drawStartPin(Canvas canvas, float x, float y) {
-        Paint pinPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pinPaint.setColor(0xff10b981); // Emerald green
-        pinPaint.setStyle(Paint.Style.FILL);
-
-        // Pin shadow
-        Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        shadowPaint.setColor(0x66000000);
-        canvas.drawCircle(x, y + 4, 16f, shadowPaint);
-
-        // Teardrop / Circle
-        canvas.drawCircle(x, y - 22, 18f, pinPaint);
-        Path pinTail = new Path();
-        pinTail.moveTo(x - 14, y - 16);
-        pinTail.lineTo(x + 14, y - 16);
-        pinTail.lineTo(x, y);
-        pinTail.close();
-        canvas.drawPath(pinTail, pinPaint);
-
-        // White core dot
-        pinPaint.setColor(Color.WHITE);
-        canvas.drawCircle(x, y - 22, 7f, pinPaint);
+        canvas.drawCircle(x, cy, dpF(4.2f), pinPaint);
     }
 
     private void drawProblems(Canvas canvas, int width, int height) {
         if (problems == null) return;
+        float r = dpF(16);
+        float pad = dpF(40);
         for (CivicProblem p : problems) {
             float px = latLngToScreenX(p.longitude, width);
             float py = latLngToScreenY(p.latitude, height);
+            if (px < -pad || px > width + pad || py < -pad || py > height + pad) continue;
 
-            if (px < -60 || px > width + 60 || py < -60 || py > height + 60) continue;
+            canvas.drawCircle(px, py + dpF(2), r, markerShadowPaint);
+            markerBgPaint.setColor(0xff0f172a);
+            canvas.drawCircle(px, py, r, markerBgPaint);
 
-            // Background circle
-            markerBgPaint.setColor(0xee0f172a); // dark slate
-            canvas.drawCircle(px, py, 26f, markerBgPaint);
-
-            // Severity border
             markerBorderPaint.setColor(p.getSeverityColor());
-            canvas.drawCircle(px, py, 26f, markerBorderPaint);
+            canvas.drawCircle(px, py, r, markerBorderPaint);
 
-            // Category Emoji
-            textPaint.setTextSize(26f);
-            canvas.drawText(p.getCategoryEmoji(), px, py + 9f, textPaint);
+            textPaint.setTextSize(dpF(14));
+            canvas.drawText(p.getCategoryEmoji(), px, py + dpF(5), textPaint);
         }
     }
 
     private void drawAmenities(Canvas canvas, int width, int height) {
         if (amenities == null) return;
+        float r = dpF(14);
+        float pad = dpF(40);
         for (CivicAmenity a : amenities) {
             float px = latLngToScreenX(a.longitude, width);
             float py = latLngToScreenY(a.latitude, height);
+            if (px < -pad || px > width + pad || py < -pad || py > height + pad) continue;
 
-            if (px < -60 || px > width + 60 || py < -60 || py > height + 60) continue;
-
+            canvas.drawCircle(px, py + dpF(2), r, markerShadowPaint);
             markerBgPaint.setColor(a.getBadgeColor());
-            canvas.drawCircle(px, py, 22f, markerBgPaint);
+            canvas.drawCircle(px, py, r, markerBgPaint);
 
             markerBorderPaint.setColor(Color.WHITE);
-            canvas.drawCircle(px, py, 22f, markerBorderPaint);
+            canvas.drawCircle(px, py, r, markerBorderPaint);
 
-            textPaint.setTextSize(22f);
-            canvas.drawText(a.icon, px, py + 8f, textPaint);
+            textPaint.setTextSize(dpF(12.5f));
+            canvas.drawText(a.icon, px, py + dpF(4.5f), textPaint);
         }
     }
 
     private void drawGpsBeacon(Canvas canvas, float x, float y) {
         long elapsed = System.currentTimeMillis() - pulseStartTime;
         float progress = (elapsed % 1800) / 1800.0f;
-        float pulseRadius = 24f + progress * 55f;
-        int alpha = (int) (120 * (1.0f - progress));
+        float pulseRadius = dpF(12) + progress * dpF(24);
+        int alpha = (int) (110 * (1.0f - progress));
 
-        gpsPulsePaint.setColor(0x003b82f6 | (alpha << 24));
+        gpsPulsePaint.setColor(0x002563eb | (alpha << 24));
         canvas.drawCircle(x, y, pulseRadius, gpsPulsePaint);
 
         if (isNavigating) {
-            // Google Maps Navigation Vehicle Arrow rotating with compass
             canvas.save();
             canvas.rotate(compassHeading, x, y);
 
-            // Green/Emerald rotating navigation cursor
             Paint puckBg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            puckBg.setColor(0xff059669); // emerald
-            canvas.drawCircle(x, y, 22f, puckBg);
+            puckBg.setColor(0xff059669);
+            canvas.drawCircle(x, y, dpF(14), puckBg);
 
             Paint puckBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
             puckBorder.setColor(Color.WHITE);
             puckBorder.setStyle(Paint.Style.STROKE);
-            puckBorder.setStrokeWidth(4f);
-            canvas.drawCircle(x, y, 22f, puckBorder);
+            puckBorder.setStrokeWidth(dpF(2.5f));
+            canvas.drawCircle(x, y, dpF(14), puckBorder);
 
-            // Arrow
             Path arrow = new Path();
-            arrow.moveTo(x, y - 14f);
-            arrow.lineTo(x + 9f, y + 10f);
-            arrow.lineTo(x, y + 5f);
-            arrow.lineTo(x - 9f, y + 10f);
+            arrow.moveTo(x, y - dpF(8.5f));
+            arrow.lineTo(x + dpF(5.5f), y + dpF(6));
+            arrow.lineTo(x, y + dpF(3));
+            arrow.lineTo(x - dpF(5.5f), y + dpF(6));
             arrow.close();
             canvas.drawPath(arrow, arrowPaint);
-
             canvas.restore();
         } else {
-            // Standard Google Blue GPS dot
             Paint coreBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
             coreBorder.setColor(Color.WHITE);
-            canvas.drawCircle(x, y, 16f, coreBorder);
+            canvas.drawCircle(x, y, dpF(10), coreBorder);
 
             gpsCorePaint.setColor(0xff2563eb);
-            canvas.drawCircle(x, y, 12f, gpsCorePaint);
+            canvas.drawCircle(x, y, dpF(7.2f), gpsCorePaint);
         }
     }
 
     private void handleTap(float touchX, float touchY) {
         int width = getWidth();
         int height = getHeight();
+        float hitRadius = dpF(28);
 
-        // Check problem markers
         if (problems != null) {
             for (CivicProblem p : problems) {
                 float px = latLngToScreenX(p.longitude, width);
                 float py = latLngToScreenY(p.latitude, height);
-                float dist = (float) Math.hypot(touchX - px, touchY - py);
-                if (dist <= 40f) {
+                if (Math.hypot(touchX - px, touchY - py) <= hitRadius) {
                     if (markerClickListener != null) markerClickListener.onProblemClick(p);
                     return;
                 }
             }
         }
 
-        // Check amenity markers
         if (amenities != null) {
             for (CivicAmenity a : amenities) {
                 float px = latLngToScreenX(a.longitude, width);
                 float py = latLngToScreenY(a.latitude, height);
-                float dist = (float) Math.hypot(touchX - px, touchY - py);
-                if (dist <= 40f) {
+                if (Math.hypot(touchX - px, touchY - py) <= hitRadius) {
                     if (markerClickListener != null) markerClickListener.onAmenityClick(a);
                     return;
                 }
             }
         }
 
-        // If not tapping on any marker, trigger map click with physical coordinates
         if (mapClickListener != null) {
             double tapLng = screenToLng(touchX, width);
             double tapLat = screenToLat(touchY, height);
@@ -681,13 +666,13 @@ public class NativeMapView extends View implements ScaleGestureDetector.OnScaleG
 
                     int intZoom = (int) Math.floor(zoom);
                     double scale = Math.pow(2.0, zoom - intZoom);
-                    double totalWorldSize = (1 << intZoom) * TILE_SIZE * scale;
+                    double tilePx = getTileDisplayPx() * scale;
+                    double totalWorldSize = (1 << intZoom) * tilePx;
 
                     centerLng -= (dx / totalWorldSize) * 360.0;
-                    // Latitude mercator delta
-                    double radCenter = Math.toRadians(centerLat);
-                    double y = latToTileY(centerLat, intZoom) * scale - (dy / TILE_SIZE);
-                    double n = Math.PI - 2.0 * Math.PI * (y / scale) / (1 << intZoom);
+                    double y = latToTileY(centerLat, intZoom) * tilePx - dy;
+                    double tileY = y / tilePx;
+                    double n = Math.PI - 2.0 * Math.PI * tileY / (1 << intZoom);
                     centerLat = Math.toDegrees(Math.atan(Math.sinh(n)));
 
                     lastTouchX = event.getX();

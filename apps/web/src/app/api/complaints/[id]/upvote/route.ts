@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiClient } from '@cityfix/api-client';
+import { upvoteDbComplaint } from '@/lib/serverDb';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(
   req: NextRequest,
@@ -7,7 +9,7 @@ export async function POST(
 ) {
   try {
     const { id } = params;
-    const updated = await apiClient.upvoteComplaint(id);
+    const updated = await upvoteDbComplaint(id);
     return NextResponse.json({ success: true, data: updated });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

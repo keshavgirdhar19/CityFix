@@ -13,28 +13,10 @@ export async function getLocalDrafts(): Promise<LocalDraft[]> {
     }
   }
 
-  // Fallback to localStorage
+  // Fallback to localStorage (starts clean with zero demo items)
   const raw = localStorage.getItem('cityfix_offline_drafts');
   if (!raw) {
-    return [
-      {
-        id: 'draft-101',
-        title: 'Draft: Clogged storm drain on Ring Road service line',
-        description: 'Water ponding near bus stand during light rain. Need suction tanker.',
-        category: 'drainage',
-        severity: 'high',
-        location: {
-          lat: 28.5677,
-          lng: 77.2433,
-          address: 'Ring Road Bus Stop 3',
-          ward: 'Ward 104',
-        },
-        local_image_paths: [],
-        created_at: new Date(Date.now() - 3600 * 1000).toISOString(),
-        updated_at: new Date(Date.now() - 3600 * 1000).toISOString(),
-        sync_status: 'draft',
-      },
-    ];
+    return [];
   }
   try {
     return JSON.parse(raw);
@@ -55,7 +37,6 @@ export async function saveLocalDraft(draft: LocalDraft): Promise<boolean> {
           category: draft.category,
           severity: draft.severity,
           address: draft.location.address,
-          ward: draft.location.ward,
           lat: draft.location.lat,
           lng: draft.location.lng,
           created_at: draft.created_at,

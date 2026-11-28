@@ -2,12 +2,10 @@ export type UserRole = 'citizen' | 'admin' | 'officer';
 
 export interface UserProfile {
   id: string;
+  username: string;
   email: string;
-  full_name: string;
   role: UserRole;
-  phone?: string;
   avatar_url?: string;
-  ward?: string;
   points: number;
   badges: string[];
   created_at: string;
@@ -67,7 +65,6 @@ export interface ComplaintLocation {
   lat: number;
   lng: number;
   address: string;
-  ward: string;
   landmark?: string;
 }
 
@@ -136,7 +133,6 @@ export interface CommunityInitiative {
   title: string;
   description: string;
   category: string;
-  ward: string;
   location_name: string;
   event_date: string;
   target_volunteers: number;
@@ -182,17 +178,6 @@ export interface CivicNotification {
   created_at: string;
 }
 
-export interface WardSummary {
-  ward: string;
-  name: string;
-  zone: string;
-  total_issues: number;
-  resolved_issues: number;
-  pending_issues: number;
-  health_score: number; // 0 - 100
-  active_citizens: number;
-}
-
 export interface AnalyticsData {
   total_complaints: number;
   pending_complaints: number;
@@ -201,7 +186,6 @@ export interface AnalyticsData {
   avg_resolution_days: number;
   category_breakdown: Record<CivicCategory, number>;
   severity_breakdown: Record<IssueSeverity, number>;
-  ward_health: WardSummary[];
   monthly_trends: { month: string; reported: number; resolved: number }[];
   hourly_activity: { hour: string; count: number }[];
 }
@@ -236,7 +220,6 @@ export interface FilterOptions {
   category?: CivicCategory | 'all';
   severity?: IssueSeverity | 'all';
   status?: IssueStatus | 'all';
-  ward?: string | 'all';
   department_id?: string | 'all';
   searchQuery?: string;
   startDate?: string;

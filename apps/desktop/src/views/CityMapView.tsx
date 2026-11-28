@@ -19,6 +19,12 @@ import {
   FuelStation,
   TollPlaza,
   GlobalCityCluster,
+  EmergencyServicePOI,
+  EmergencyCategory,
+  EMERGENCY_CATEGORY_META,
+  fetchNearbyEmergencyServices,
+  fetchLiveApproximateLocation,
+  haversineDistanceKm,
 } from '@cityfix/shared';
 import {
   MapPinIcon,
@@ -37,7 +43,6 @@ export interface LandmarkPOI {
   lat: number;
   lng: number;
   address: string;
-  ward?: string;
   image?: string;
   rating?: number;
   description?: string;
@@ -52,7 +57,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.6129,
     lng: 77.2295,
     address: 'Rajpath, India Gate, New Delhi',
-    ward: 'Ward 101',
     image: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=500',
     rating: 4.8,
     description: 'Iconic national memorial arch and prominent central boulevard with full street lighting and pedestrian plaza.',
@@ -64,7 +68,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.6315,
     lng: 77.2167,
     address: 'Inner & Outer Circle, Connaught Place, New Delhi',
-    ward: 'Ward 101',
     image: 'https://images.unsplash.com/photo-1597044144288-be4c74a001f3?w=500',
     rating: 4.7,
     description: 'Premier financial and commercial district with Georgian architecture and municipal underground parking.',
@@ -76,7 +79,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.6328,
     lng: 77.2195,
     address: 'Block B, Connaught Place, New Delhi',
-    ward: 'Ward 101',
     image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=500',
     rating: 4.6,
     description: 'Busiest metro interchange hub connecting Blue and Yellow Transit Lines across Delhi NCR.',
@@ -88,7 +90,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.5672,
     lng: 77.2100,
     address: 'Sri Aurobindo Marg, Ansari Nagar East, New Delhi',
-    ward: 'Ward 104',
     image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=500',
     rating: 4.9,
     description: 'Apex medical research and super-specialty hospital with 24/7 emergency municipal corridors.',
@@ -100,7 +101,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.6520,
     lng: 77.1910,
     address: 'Ajmal Khan Road, Karol Bagh, Central Delhi',
-    ward: 'Ward 103',
     image: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?w=500',
     rating: 4.5,
     description: 'High-density commercial market known for textiles, electronics, and municipal smart pedestrian zones.',
@@ -112,7 +112,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.6562,
     lng: 77.2410,
     address: 'Netaji Subhash Marg, Chandni Chowk, Old Delhi',
-    ward: 'Ward 107',
     image: 'https://images.unsplash.com/photo-1598324789736-4861f89564a0?w=500',
     rating: 4.7,
     description: 'Historic 17th-century Mughal fortress and UNESCO World Heritage Site with restored civic esplanade.',
@@ -124,7 +123,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.5700,
     lng: 77.2430,
     address: 'Ring Road, Lajpat Nagar II, South Delhi',
-    ward: 'Ward 104',
     image: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500',
     rating: 4.6,
     description: 'Vibrant retail bazaar with smart waste collection kiosks and automated parking management.',
@@ -136,7 +134,6 @@ const DELHI_LANDMARKS: LandmarkPOI[] = [
     lat: 28.5284,
     lng: 77.2185,
     address: 'A-3, District Centre, Saket, New Delhi',
-    ward: 'Ward 108',
     image: 'https://images.unsplash.com/photo-1567449303078-57ad995bd301?w=500',
     rating: 4.8,
     description: 'Upscale shopping mall and entertainment hub with paved plaza and zero open waste zones.',
@@ -154,6 +151,7 @@ export default function CityMapView() {
 
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
+  const emergencyLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const gpsLayerRef = useRef<L.LayerGroup | null>(null);
   const fuelLayerRef = useRef<L.LayerGroup | null>(null);
@@ -165,6 +163,13 @@ export default function CityMapView() {
   const [selectedPoi, setSelectedPoi] = useState<LandmarkPOI | null>(null);
   const [selectedFuel, setSelectedFuel] = useState<FuelStation | null>(null);
   const [selectedToll, setSelectedToll] = useState<TollPlaza | null>(null);
+
+  // Emergency Services Redirect State
+  const [emergencyServices, setEmergencyServices] = useState<EmergencyServicePOI[]>([]);
+  const [showEmergencyPanel, setShowEmergencyPanel] = useState<boolean>(false);
+  const [emergencyFilter, setEmergencyFilter] = useState<EmergencyCategory | 'all'>('all');
+  const [isLoadingEmergency, setIsLoadingEmergency] = useState<boolean>(false);
+  const [selectedEmergency, setSelectedEmergency] = useState<EmergencyServicePOI | null>(null);
 
   // Map Controls State
   const [mapStyle, setMapStyle] = useState<MapStyle>('osm');
@@ -192,14 +197,15 @@ export default function CityMapView() {
   const [isDirectionsOpen, setIsDirectionsOpen] = useState<boolean>(false);
   const [transitMode, setTransitMode] = useState<TransitMode>('driving');
 
-  // GPS & Locations
+  // GPS & Locations (auto-acquired on startup via GPS / live network geo)
   const [gpsActive, setGpsActive] = useState<boolean>(false);
-  const [userLocation, setUserLocation] = useState<[number, number]>([28.6139, 77.2090]); // Delhi Center
+  const [userLocation, setUserLocation] = useState<[number, number]>([28.6139, 77.2090]);
   const [originLocation, setOriginLocation] = useState<[number, number]>([28.6139, 77.2090]);
-  const [originName, setOriginName] = useState<string>('Connaught Place Central Hub');
+  const [originName, setOriginName] = useState<string>('Detecting Live Location...');
   const [hasManualOrigin, setHasManualOrigin] = useState<boolean>(false);
-  const [destination, setDestination] = useState<[number, number]>([28.6520, 77.1910]); // Karol Bagh default
-  const [destinationName, setDestinationName] = useState<string>('Karol Bagh Market Gate');
+  const [hasResolvedInitialLocation, setHasResolvedInitialLocation] = useState<boolean>(false);
+  const [destination, setDestination] = useState<[number, number]>([28.6520, 77.1910]);
+  const [destinationName, setDestinationName] = useState<string>('Select Destination');
 
   // Origin & Destination Autocomplete States
   const [originSearchQuery, setOriginSearchQuery] = useState<string>('');
@@ -228,6 +234,10 @@ export default function CityMapView() {
   const [showFullStepList, setShowFullStepList] = useState<boolean>(false);
   const isNavigatingRef = useRef(false);
   const currentStepIndexRef = useRef(0);
+  const hasManualOriginRef = useRef(false);
+  const hasGpsLockRef = useRef(false);
+  const hasAutoLocatedRef = useRef(false);
+  const lastEmergencyCoordsRef = useRef<[number, number] | null>(null);
 
   useEffect(() => {
     isNavigatingRef.current = isNavigating;
@@ -236,6 +246,10 @@ export default function CityMapView() {
   useEffect(() => {
     currentStepIndexRef.current = currentStepIndex;
   }, [currentStepIndex]);
+
+  useEffect(() => {
+    hasManualOriginRef.current = hasManualOrigin;
+  }, [hasManualOrigin]);
 
   // Anti-loop-zoom references
   const hasInitiallyCenteredGpsRef = useRef(false);
@@ -350,6 +364,178 @@ export default function CityMapView() {
     });
   }, []);
 
+  const loadNearbyEmergencies = async (
+    lat: number = originLocation[0],
+    lng: number = originLocation[1]
+  ): Promise<EmergencyServicePOI[]> => {
+    setIsLoadingEmergency(true);
+    try {
+      const list = await fetchNearbyEmergencyServices(lat, lng, apiClient.getServerUrl());
+      lastEmergencyCoordsRef.current = [lat, lng];
+      setEmergencyServices(list);
+      return list;
+    } finally {
+      setIsLoadingEmergency(false);
+    }
+  };
+
+  // Auto-acquire live user location on startup (GPS first, fast server IP geo fallback for PC EXE)
+  useEffect(() => {
+    let cancelled = false;
+    const serverApi = apiClient.getServerUrl();
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) setHasResolvedInitialLocation(true);
+    }, 1500);
+
+    fetchLiveApproximateLocation(serverApi).then(approx => {
+      if (cancelled || !approx || hasGpsLockRef.current || hasManualOriginRef.current) return;
+      const coords: [number, number] = [approx.lat, approx.lng];
+      setUserLocation(coords);
+      setOriginLocation(coords);
+      setOriginName(approx.label || 'Live Network Location');
+      hasAutoLocatedRef.current = true;
+      setHasResolvedInitialLocation(true);
+      if (mapInstanceRef.current && !hasInitiallyCenteredGpsRef.current && !isGlobalMode) {
+        mapInstanceRef.current.setView(coords, 14);
+        renderGpsBeacon(coords, 250);
+      }
+    });
+
+    let watchId: number | undefined;
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      const onPos = (pos: GeolocationPosition) => {
+        if (cancelled) return;
+        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        hasGpsLockRef.current = true;
+        setGpsActive(true);
+        setUserLocation(coords);
+        if (!hasManualOriginRef.current) {
+          setOriginLocation(coords);
+          setOriginName('Your Location (Live GPS)');
+        }
+        setHasResolvedInitialLocation(true);
+        processNavigationGpsUpdate(coords, pos.coords.speed, pos.coords.heading);
+        renderGpsBeacon(coords, pos.coords.accuracy);
+        if (mapInstanceRef.current && !isGlobalMode && !hasInitiallyCenteredGpsRef.current) {
+          mapInstanceRef.current.setView(coords, 15);
+          hasInitiallyCenteredGpsRef.current = true;
+        }
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        onPos,
+        () => {
+          if (!cancelled) setHasResolvedInitialLocation(true);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      );
+      watchId = navigator.geolocation.watchPosition(onPos, () => {}, {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 10000,
+      });
+    } else {
+      setHasResolvedInitialLocation(true);
+    }
+
+    return () => {
+      cancelled = true;
+      clearTimeout(safetyTimer);
+      if (watchId !== undefined && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasResolvedInitialLocation) return;
+    loadNearbyEmergencies(originLocation[0], originLocation[1]);
+  }, [originLocation[0], originLocation[1], hasResolvedInitialLocation]);
+
+  useEffect(() => {
+    if (!mapInstanceRef.current || !emergencyLayerRef.current) return;
+    const layer = emergencyLayerRef.current;
+    layer.clearLayers();
+
+    const filtered =
+      emergencyFilter === 'all'
+        ? emergencyServices
+        : emergencyServices.filter(e => e.category === emergencyFilter);
+
+    filtered.forEach(svc => {
+      const meta = EMERGENCY_CATEGORY_META[svc.category];
+      const html = `
+        <div style="
+          background-color: ${meta.color};
+          width: 30px;
+          height: 30px;
+          border-radius: 10px;
+          border: 2px solid white;
+          box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 15px;
+          cursor: pointer;
+        ">
+          ${svc.icon}
+        </div>
+      `;
+      const icon = L.divIcon({
+        className: 'cityfix-desk-emergency-pin',
+        html,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+      });
+      const marker = L.marker([svc.lat, svc.lng], { icon });
+      marker.on('click', (e: any) => {
+        L.DomEvent.stopPropagation(e);
+        setSelectedEmergency(svc);
+        setSelectedComplaint(null);
+        setSelectedPoi(null);
+        setSelectedFuel(null);
+        setSelectedToll(null);
+      });
+      layer.addLayer(marker);
+    });
+  }, [emergencyServices, emergencyFilter]);
+
+  const redirectToSpecificEmergency = (svc: EmergencyServicePOI) => {
+    setDestination([svc.lat, svc.lng]);
+    setDestinationName(`${svc.icon} ${svc.name}`);
+    setSelectedEmergency(svc);
+    setIsDirectionsOpen(true);
+    setShowEmergencyPanel(false);
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([svc.lat, svc.lng], 15, { duration: 1.2 });
+    }
+    setReportSuccessMsg(`🆘 Routing to ${svc.name} (${svc.distanceKm} km away)`);
+    setTimeout(() => setReportSuccessMsg(null), 5000);
+  };
+
+  const redirectToNearestEmergency = async (category: EmergencyCategory) => {
+    let pool = emergencyServices;
+    const staleDist = lastEmergencyCoordsRef.current
+      ? haversineDistanceKm(
+          originLocation[0],
+          originLocation[1],
+          lastEmergencyCoordsRef.current[0],
+          lastEmergencyCoordsRef.current[1]
+        )
+      : 999;
+    if (pool.length === 0 || staleDist > 1.0) {
+      pool = await loadNearbyEmergencies(originLocation[0], originLocation[1]);
+    }
+    const matching = pool.filter(s => s.category === category);
+    const nearest = matching[0] || pool[0];
+    if (!nearest) {
+      alert('No emergency services found near your live location.');
+      return;
+    }
+    setEmergencyFilter(category);
+    redirectToSpecificEmergency(nearest);
+  };
+
   // Filter Search Results (Local Landmarks + Global OpenStreetMap Worldwide Geocoding)
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -436,7 +622,6 @@ export default function CityMapView() {
               lat: it.lat,
               lng: it.lng,
               address: it.address,
-              ward: 'Worldwide Location',
               image: 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=500',
               rating: 4.8,
               description: it.address,
@@ -531,7 +716,6 @@ export default function CityMapView() {
               lat: it.lat,
               lng: it.lng,
               address: it.address,
-              ward: 'Worldwide Location',
               image: 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=500',
               rating: 4.8,
               description: it.address,
@@ -624,7 +808,6 @@ export default function CityMapView() {
               lat: it.lat,
               lng: it.lng,
               address: it.address,
-              ward: 'Worldwide Location',
               image: 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=500',
               rating: 4.8,
               description: it.address,
@@ -687,6 +870,7 @@ export default function CityMapView() {
 
     markersLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
+    emergencyLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     gpsLayerRef.current = L.layerGroup().addTo(map);
     fuelLayerRef.current = L.layerGroup().addTo(map);
@@ -803,8 +987,7 @@ export default function CityMapView() {
         location: {
           lat: targetLoc[0],
           lng: targetLoc[1],
-          address: `Municipal Report at (${targetLoc[0].toFixed(4)}, ${targetLoc[1].toFixed(4)})`,
-          ward: 'Ward 101',
+          address: `Location at (${targetLoc[0].toFixed(4)}, ${targetLoc[1].toFixed(4)})`,
         },
         image_urls: ['https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800'],
       });
@@ -1190,35 +1373,49 @@ export default function CityMapView() {
     });
   }, [complaints, showComplaints, isGlobalMode]);
 
-  // GPS Tracking
+  // Live GPS / Network Location Refresh
   const toggleLiveGps = () => {
+    setGpsActive(true);
+    setHasManualOrigin(false);
+    hasManualOriginRef.current = false;
+    hasInitiallyCenteredGpsRef.current = false;
+
+    const fallbackLocate = () => {
+      fetchLiveApproximateLocation(apiClient.getServerUrl()).then(approx => {
+        if (!approx) return;
+        const coords: [number, number] = [approx.lat, approx.lng];
+        setUserLocation(coords);
+        setOriginLocation(coords);
+        setOriginName(approx.label || 'Live Network Location');
+        renderGpsBeacon(coords, 250);
+        if (mapInstanceRef.current && !isGlobalMode) {
+          mapInstanceRef.current.setView(coords, 14);
+        }
+      });
+    };
+
     if (!navigator.geolocation) {
-      alert('Device GPS not supported.');
+      fallbackLocate();
       return;
     }
 
-    setGpsActive(true);
-    navigator.geolocation.watchPosition(
+    navigator.geolocation.getCurrentPosition(
       pos => {
         const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        hasGpsLockRef.current = true;
         setUserLocation(coords);
-        if (!hasManualOrigin) {
-          setOriginLocation(coords);
-          setOriginName('Your Location (Live GPS)');
-        }
+        setOriginLocation(coords);
+        setOriginName('Your Location (Live GPS)');
         processNavigationGpsUpdate(coords, pos.coords.speed, pos.coords.heading);
         renderGpsBeacon(coords, pos.coords.accuracy);
 
         if (mapInstanceRef.current && !isGlobalMode) {
-          // Center ONCE on initial GPS acquisition, not continuously
-          if (!hasInitiallyCenteredGpsRef.current) {
-            mapInstanceRef.current.setView(coords, 15);
-            hasInitiallyCenteredGpsRef.current = true;
-          }
+          mapInstanceRef.current.setView(coords, 15);
+          hasInitiallyCenteredGpsRef.current = true;
         }
       },
-      err => {
-        console.warn('GPS error:', err.message);
+      () => {
+        fallbackLocate();
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
@@ -1579,6 +1776,7 @@ export default function CityMapView() {
           </div>
         )}
         {!isDirectionsOpen ? (
+          <>
           <div className="relative bg-white dark:bg-slate-900 rounded-full shadow-2xl border border-slate-200 dark:border-slate-800 flex items-center px-4 py-2.5 gap-3">
             <SearchIcon size={18} className="text-slate-400" />
             <input
@@ -1613,6 +1811,107 @@ export default function CityMapView() {
               <span>🚨</span> Report
             </button>
           </div>
+
+          {/* Nearest Emergency Services Quick Redirect Bar */}
+          <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-2.5 shadow-2xl space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-black uppercase tracking-wider text-rose-400 flex items-center gap-1">
+                <span>🆘</span> Nearest Emergency Redirect
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  loadNearbyEmergencies(originLocation[0], originLocation[1]);
+                  setShowEmergencyPanel(!showEmergencyPanel);
+                }}
+                className="text-[11px] font-bold text-sky-400 hover:text-sky-300"
+              >
+                {showEmergencyPanel ? 'Hide List ▲' : `Browse All (${emergencyServices.length}) ▼`}
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              <button
+                type="button"
+                onClick={() => redirectToNearestEmergency('hospital')}
+                className="py-1.5 px-1 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-[11px] font-bold transition-all text-center"
+              >
+                🏥 Hospital
+              </button>
+              <button
+                type="button"
+                onClick={() => redirectToNearestEmergency('police')}
+                className="py-1.5 px-1 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-[11px] font-bold transition-all text-center"
+              >
+                🚓 Police
+              </button>
+              <button
+                type="button"
+                onClick={() => redirectToNearestEmergency('fire_station')}
+                className="py-1.5 px-1 rounded-xl bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-[11px] font-bold transition-all text-center"
+              >
+                🚒 Fire
+              </button>
+              <button
+                type="button"
+                onClick={() => redirectToNearestEmergency('pharmacy')}
+                className="py-1.5 px-1 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[11px] font-bold transition-all text-center"
+              >
+                💊 Medical
+              </button>
+            </div>
+          </div>
+
+          {showEmergencyPanel && (
+            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-2.5 shadow-2xl rounded-2xl max-h-64 overflow-y-auto space-y-2">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-xs font-extrabold text-slate-800 dark:text-white">
+                  Nearby Emergency ({isLoadingEmergency ? 'Scanning...' : emergencyServices.length})
+                </span>
+                <div className="flex gap-1">
+                  {(['all', 'hospital', 'police', 'fire_station'] as const).map(cat => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setEmergencyFilter(cat)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        emergencyFilter === cat
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      }`}
+                    >
+                      {cat === 'all' ? 'All' : EMERGENCY_CATEGORY_META[cat].icon}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {(emergencyFilter === 'all'
+                ? emergencyServices
+                : emergencyServices.filter(e => e.category === emergencyFilter)
+              ).map(svc => (
+                <div
+                  key={svc.id}
+                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {svc.icon} {svc.name}
+                    </p>
+                    <p className="text-[10px] text-slate-500 truncate">
+                      {svc.distanceKm} km • {svc.address}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => redirectToSpecificEmergency(svc)}
+                    className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shrink-0"
+                  >
+                    🧭 Redirect
+                  </button>
+                </div>
+              ))}
+            </Card>
+          )}
+          </>
         ) : (
           <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-3 shadow-2xl rounded-2xl space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
@@ -2161,6 +2460,34 @@ export default function CityMapView() {
                 🧭 Directions
               </Button>
             </div>
+          </Card>
+        </div>
+      )}
+
+      {selectedEmergency && (
+        <div className="absolute top-4 right-4 z-[1000] w-80 max-w-[calc(100vw-32px)]">
+          <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+              <span className="text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950 px-2 py-0.5 rounded">
+                {selectedEmergency.icon} {EMERGENCY_CATEGORY_META[selectedEmergency.category].label}
+              </span>
+              <button onClick={() => setSelectedEmergency(null)} className="text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{selectedEmergency.name}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">{selectedEmergency.address}</p>
+            </div>
+            <div className="flex items-center justify-between text-xs font-bold bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl">
+              <span className="text-teal-500">📏 {selectedEmergency.distanceKm} km away</span>
+              {selectedEmergency.phone && <span className="text-blue-400">☎️ {selectedEmergency.phone}</span>}
+            </div>
+            <Button
+              size="sm"
+              onClick={() => redirectToSpecificEmergency(selectedEmergency)}
+              className="w-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+            >
+              🆘 Redirect & Start Route Now
+            </Button>
           </Card>
         </div>
       )}

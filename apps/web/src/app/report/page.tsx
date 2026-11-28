@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@cityfix/api-client';
 import { CivicCategory, ComplaintLocation, IssueSeverity } from '@cityfix/types';
-import { CIVIC_CATEGORIES, CITY_WARDS } from '@cityfix/shared';
+import { CIVIC_CATEGORIES } from '@cityfix/shared';
 import {
   AlertTriangleIcon,
   MapPinIcon,
@@ -24,7 +24,6 @@ export default function ReportPage() {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<CivicCategory>('pothole');
   const [severity, setSeverity] = useState<IssueSeverity>('medium');
-  const [ward, setWard] = useState('Ward 101');
   const [address, setAddress] = useState('Ring Road, Near City Center');
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
     lat: 28.6139,
@@ -94,7 +93,6 @@ export default function ReportPage() {
           lat: coords.lat,
           lng: coords.lng,
           address,
-          ward,
         },
         image_urls: imagePreview
           ? [imagePreview]
@@ -313,24 +311,6 @@ export default function ReportPage() {
               <MapPinIcon size={16} className="text-teal-600" />
               Pin Geolocation on Map
             </h3>
-
-            {/* Ward selector */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Municipal Ward
-              </label>
-              <select
-                value={ward}
-                onChange={e => setWard(e.target.value)}
-                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-              >
-                {CITY_WARDS.map(w => (
-                  <option key={w.ward} value={w.ward}>
-                    {w.ward} — {w.name} ({w.zone})
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {/* Address */}
             <div className="space-y-1.5">

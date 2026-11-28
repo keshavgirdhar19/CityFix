@@ -72,7 +72,7 @@ export default function ComplaintDetailPage() {
       id: `cm-${Date.now()}`,
       complaint_id: id,
       user_id: currentUser.id,
-      user_name: `${currentUser.full_name} (${currentUser.role})`,
+      user_name: `@${currentUser.username || 'citizen'} (${currentUser.role})`,
       user_role: currentUser.role,
       comment: commentText,
       created_at: new Date().toISOString(),
@@ -195,7 +195,6 @@ export default function ComplaintDetailPage() {
               Location Details
             </h3>
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-2 text-slate-600 dark:text-slate-300">
-              <p><strong className="text-slate-900 dark:text-white">Ward:</strong> {complaint.location.ward}</p>
               <p><strong className="text-slate-900 dark:text-white">Address:</strong> {complaint.location.address}</p>
               <p><strong className="text-slate-900 dark:text-white">GPS Coordinates:</strong> {complaint.location.lat.toFixed(4)}, {complaint.location.lng.toFixed(4)}</p>
               <p><strong className="text-slate-900 dark:text-white">Department:</strong> {complaint.department_name || 'Assigned Division'}</p>
@@ -210,7 +209,7 @@ export default function ComplaintDetailPage() {
               <CheckCircleIcon size={16} /> Rate Quality of Resolution
             </h3>
             <p className="text-xs text-teal-700 dark:text-teal-300">
-              Are you satisfied with how the municipal crew resolved this issue? Your rating impacts the ward health score.
+              Are you satisfied with how the municipal crew resolved this issue? Your rating helps track service quality.
             </p>
             <div className="flex items-center gap-2">
               {[1, 2, 3, 4, 5].map(star => (

@@ -3,7 +3,7 @@ package org.cityfix.app;
 public class CivicAmenity {
     public String id;
     public String name;
-    public String type; // petrol_pump, toll_plaza, police_station, cctv_zone, thief_alert
+    public String type; // hospital, police_station, fire_station, pharmacy, petrol_pump, toll_plaza
     public double latitude;
     public double longitude;
     public String details;
@@ -20,11 +20,12 @@ public class CivicAmenity {
     }
 
     public int getBadgeColor() {
-        if ("petrol_pump".equalsIgnoreCase(type)) return 0xff0284c7;   // sky blue
-        if ("toll_plaza".equalsIgnoreCase(type)) return 0xff8b5cf6;    // purple
-        if ("police_station".equalsIgnoreCase(type)) return 0xff3b82f6; // blue
-        if ("cctv_zone".equalsIgnoreCase(type)) return 0xff06b6d4;     // cyan
-        if ("thief_alert".equalsIgnoreCase(type)) return 0xffef4444;   // red
-        return 0xff64748b;
+        if ("hospital".equalsIgnoreCase(type)) return 0xffef4444;        // red
+        if ("police_station".equalsIgnoreCase(type)) return 0xff2563eb;  // blue
+        if ("fire_station".equalsIgnoreCase(type)) return 0xffea580c;    // orange
+        if ("pharmacy".equalsIgnoreCase(type)) return 0xff10b981;        // emerald
+        if ("petrol_pump".equalsIgnoreCase(type)) return 0xff0284c7;     // sky
+        if ("toll_plaza".equalsIgnoreCase(type)) return 0xff8b5cf6;      // purple
+        return 0xff475569;
     }
 }

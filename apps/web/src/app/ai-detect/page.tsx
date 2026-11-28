@@ -118,7 +118,6 @@ export default function AIDetectPage() {
           lat: 28.6139,
           lng: 77.2090,
           address: 'Verified via CityFix AI Triage Assistant',
-          ward: 'Ward 101',
         },
       });
 

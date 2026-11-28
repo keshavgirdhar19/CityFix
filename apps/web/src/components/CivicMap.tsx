@@ -15,6 +15,7 @@ interface CivicMapProps {
   complaints?: Complaint[];
   selectedComplaint?: Complaint | null;
   onSelectComplaint?: (complaint: Complaint) => void;
+  onRemoveComplaint?: (id: string) => void;
   pickerMode?: boolean;
   pickedLocation?: ComplaintLocation | null;
   onPickLocation?: (loc: ComplaintLocation) => void;
@@ -36,6 +37,7 @@ export default function CivicMap({
   complaints = [],
   selectedComplaint,
   onSelectComplaint,
+  onRemoveComplaint,
   pickerMode = false,
   pickedLocation,
   onPickLocation,
@@ -121,7 +123,6 @@ export default function CivicMap({
               lat: Number(lat.toFixed(6)),
               lng: Number(lng.toFixed(6)),
               address: `Location near (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-              ward: 'Ward 101',
             });
           }
         });
@@ -200,27 +201,42 @@ export default function CivicMap({
         icon: customIcon,
       });
 
-      const popupContent = `
-        <div style="font-family: system-ui, sans-serif; min-width: 210px; padding: 4px; color: #0f172a;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-size: 10px; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px;">
-              ${complaint.tracking_id}
-            </span>
-            <span style="font-size: 11px; font-weight: 700; color: ${color};">
-              ${sevConf.label}
-            </span>
-          </div>
-          <h4 style="margin: 2px 0 4px 0; font-size: 12px; font-weight: 700; line-height: 1.3;">
-            ${complaint.title}
-          </h4>
-          <p style="margin: 0 0 6px 0; font-size: 11px; color: #64748b;">
-            ${complaint.location.address}
-          </p>
-          <div style="font-size: 10px; color: #0d9488; font-weight: 600;">Status: ${statusConf.label}</div>
+      const popupEl = document.createElement('div');
+      popupEl.style.cssText = 'font-family: system-ui, sans-serif; min-width: 220px; padding: 4px; color: #0f172a;';
+      popupEl.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <span style="font-size: 10px; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px;">
+            ${complaint.tracking_id}
+          </span>
+          <span style="font-size: 11px; font-weight: 700; color: ${color};">
+            ${sevConf.label}
+          </span>
         </div>
+        <h4 style="margin: 2px 0 4px 0; font-size: 12px; font-weight: 700; line-height: 1.3;">
+          ${complaint.title}
+        </h4>
+        <p style="margin: 0 0 6px 0; font-size: 11px; color: #64748b;">
+          ${complaint.location.address}
+        </p>
+        <div style="font-size: 10px; color: #0d9488; font-weight: 600; margin-bottom: 8px;">Status: ${statusConf.label}</div>
       `;
 
-      marker.bindPopup(popupContent);
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.textContent = '🗑️ Remove / Mark Fixed';
+      removeBtn.style.cssText = 'width:100%; padding:6px 10px; border:none; border-radius:8px; background:#059669; color:#ffffff; font-size:11px; font-weight:700; cursor:pointer;';
+      removeBtn.onclick = async () => {
+        if (onRemoveComplaint) {
+          onRemoveComplaint(complaint.id);
+        } else {
+          const { apiClient } = await import('@cityfix/api-client');
+          await apiClient.deleteComplaint(complaint.id);
+          markersLayerRef.current?.removeLayer(marker);
+        }
+      };
+      popupEl.appendChild(removeBtn);
+
+      marker.bindPopup(popupEl);
       marker.on('click', (e: any) => {
         L.DomEvent.stopPropagation(e);
         if (onSelectComplaint) onSelectComplaint(complaint);

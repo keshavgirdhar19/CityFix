@@ -117,7 +117,7 @@ export default function OfflineDraftsView({ onNavigate }: { onNavigate: (view: s
               <th className="p-3.5">Title</th>
               <th className="p-3.5">Category</th>
               <th className="p-3.5">Severity</th>
-              <th className="p-3.5">Ward / Location</th>
+              <th className="p-3.5">Location</th>
               <th className="p-3.5">Created</th>
               <th className="p-3.5 text-right">Actions</th>
             </tr>
@@ -139,7 +139,7 @@ export default function OfflineDraftsView({ onNavigate }: { onNavigate: (view: s
                     <SeverityBadge severity={d.severity} />
                   </td>
                   <td className="p-3.5 text-slate-400">
-                    {d.location?.ward} • {d.location?.address}
+                    {d.location?.address}
                   </td>
                   <td className="p-3.5 text-slate-500 font-mono text-[11px]">
                     {new Date(d.created_at).toLocaleTimeString()}

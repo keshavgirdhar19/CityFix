@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { apiClient } from '@cityfix/api-client';
 import { CivicCategory, IssueSeverity } from '@cityfix/types';
-import { CIVIC_CATEGORIES, CITY_WARDS } from '@cityfix/shared';
+import { CIVIC_CATEGORIES } from '@cityfix/shared';
 import {
   AlertTriangleIcon,
   SparklesIcon,
@@ -17,8 +17,7 @@ export default function ReportingView({ onNavigate }: { onNavigate: (view: strin
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<CivicCategory>('pothole');
   const [severity, setSeverity] = useState<IssueSeverity>('medium');
-  const [ward, setWard] = useState('Ward 101');
-  const [address, setAddress] = useState('Central Commercial District, Ward 101');
+  const [address, setAddress] = useState('Central Commercial District');
   const [submitting, setSubmitting] = useState(false);
   const [draftSaved, setDraftSaved] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
@@ -39,7 +38,6 @@ export default function ReportingView({ onNavigate }: { onNavigate: (view: strin
         lat: 28.6139,
         lng: 77.2090,
         address,
-        ward,
       },
       local_image_paths: [],
       created_at: new Date().toISOString(),
@@ -66,7 +64,6 @@ export default function ReportingView({ onNavigate }: { onNavigate: (view: strin
           lat: 28.6139,
           lng: 77.2090,
           address,
-          ward,
         },
         image_urls: [
           'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800',
@@ -206,35 +203,16 @@ export default function ReportingView({ onNavigate }: { onNavigate: (view: strin
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300">
-                Municipal Ward
-              </label>
-              <select
-                value={ward}
-                onChange={e => setWard(e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-700 bg-slate-950 text-white focus:outline-none"
-              >
-                {CITY_WARDS.map(w => (
-                  <option key={w.ward} value={w.ward}>
-                    {w.ward} — {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300">
-                Address / Landmark
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={e => setAddress(e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-700 bg-slate-950 text-white focus:outline-none"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-300">
+              Address / Landmark
+            </label>
+            <input
+              type="text"
+              value={address}
+              onChange={e => setAddress(e.target.value)}
+              className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-700 bg-slate-950 text-white focus:outline-none"
+            />
           </div>
 
           <div className="space-y-1.5">

@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiClient } from '@cityfix/api-client';
+import { deleteDbComplaint, getDbComplaintById } from '@/lib/serverDb';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const complaint = await apiClient.getComplaintById(params.id);
+    const complaint = await getDbComplaintById(params.id);
     if (!complaint) {
       return NextResponse.json({ success: false, error: 'Complaint not found' }, { status: 404 });
     }
@@ -21,11 +23,12 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const success = await apiClient.deleteComplaint(params.id);
+    const deleted = await deleteDbComplaint(params.id);
     return NextResponse.json({
       success: true,
-      message: 'Problem marked as fixed and removed from live map successfully.',
-      id: params.id
+      deleted,
+      message: 'Problem permanently removed from database and live map.',
+      id: params.id,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

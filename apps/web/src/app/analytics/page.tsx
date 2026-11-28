@@ -63,7 +63,7 @@ export default function AnalyticsPage() {
           CityFix Civic Analytics & Performance Dashboard
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Transparent metrics on municipal issue resolution, category distribution, response times, and ward infrastructure health.
+          Transparent metrics on civic issue resolution, category distribution, and response times.
         </p>
       </div>
 
@@ -185,45 +185,6 @@ export default function AnalyticsPage() {
           </div>
         </Card>
       </div>
-
-      {/* Ward Health Table */}
-      <Card className="space-y-4">
-        <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-          Ward Health Index Scorecard
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase">
-                <th className="pb-3">Ward</th>
-                <th className="pb-3">Zone</th>
-                <th className="pb-3">Total Issues</th>
-                <th className="pb-3">Resolved</th>
-                <th className="pb-3">Pending</th>
-                <th className="pb-3">Active Citizens</th>
-                <th className="pb-3 text-right">Infrastructure Health Score</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.ward_health.map(w => (
-                <tr key={w.ward} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="py-3 font-bold text-slate-900 dark:text-white">
-                    {w.ward} - {w.name}
-                  </td>
-                  <td className="py-3 text-slate-500">{w.zone}</td>
-                  <td className="py-3 font-semibold">{w.total_issues}</td>
-                  <td className="py-3 text-emerald-600 font-bold">{w.resolved_issues}</td>
-                  <td className="py-3 text-amber-600 font-bold">{w.pending_issues}</td>
-                  <td className="py-3 text-slate-600 dark:text-slate-300">{w.active_citizens}</td>
-                  <td className="py-3 text-right font-black text-teal-600 text-sm">
-                    {w.health_score} / 100
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 }

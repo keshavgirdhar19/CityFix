@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiClient } from '@cityfix/api-client';
+import { createDbComplaint, getDbComplaints } from '@/lib/serverDb';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
@@ -7,18 +9,19 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get('category') || undefined;
     const severity = searchParams.get('severity') || undefined;
     const status = searchParams.get('status') || undefined;
-    const ward = searchParams.get('ward') || undefined;
     const searchQuery = searchParams.get('q') || undefined;
 
-    const complaints = await apiClient.getComplaints({
+    const complaints = await getDbComplaints({
       category: category as any,
       severity: severity as any,
       status: status as any,
-      ward: ward as any,
       searchQuery,
     });
 
-    return NextResponse.json({ success: true, count: complaints.length, data: complaints });
+    return NextResponse.json(
+      { success: true, count: complaints.length, data: complaints },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -34,7 +37,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const created = await apiClient.createComplaint(body);
+    const created = await createDbComplaint(body);
     return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

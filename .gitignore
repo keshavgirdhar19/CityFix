@@ -22,3 +22,4 @@ apps/desktop/src-tauri/target
 CityFix.exe
 
 .vercel
+.env*

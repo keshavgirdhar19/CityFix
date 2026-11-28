@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       name: 'cityfix_admin_session',
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: request.nextUrl.protocol === 'https:',
       sameSite: 'lax',
       path: '/',
       maxAge: 86400, // 1 day

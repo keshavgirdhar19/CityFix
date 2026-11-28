@@ -232,17 +232,6 @@ export const STATUS_CONFIG: Record<
   },
 };
 
-export const CITY_WARDS = [
-  { ward: 'Ward 101', name: 'Civil Lines & Raj Bhavan', zone: 'North Zone', lat: 28.6812, lng: 77.2228 },
-  { ward: 'Ward 102', name: 'Connaught Place & Barakhamba', zone: 'Central Zone', lat: 28.6304, lng: 77.2177 },
-  { ward: 'Ward 103', name: 'Karol Bagh & Pusa Road', zone: 'West Zone', lat: 28.6517, lng: 77.1906 },
-  { ward: 'Ward 104', name: 'Lajpat Nagar & Defence Colony', zone: 'South Zone', lat: 28.5677, lng: 77.2433 },
-  { ward: 'Ward 105', name: 'Mayur Vihar & Akshardham', zone: 'East Zone', lat: 28.6083, lng: 77.2958 },
-  { ward: 'Ward 106', name: 'Rohini Sector 9-15', zone: 'North-West Zone', lat: 28.7159, lng: 77.1158 },
-  { ward: 'Ward 107', name: 'Hauz Khas & IIT Delhi', zone: 'South-West Zone', lat: 28.5494, lng: 77.2001 },
-  { ward: 'Ward 108', name: 'Dwarka Sector 6-12', zone: 'South-West Zone', lat: 28.5921, lng: 77.0460 },
-];
-
 export const GAMIFICATION_POINTS = {
   SUBMIT_COMPLAINT: 50,
   VERIFIED_PHOTO_UPLOAD: 25,

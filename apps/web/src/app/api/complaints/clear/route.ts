@@ -1,13 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { apiClient } from '@cityfix/api-client';
+import { NextResponse } from 'next/server';
+import { clearAllDbComplaints } from '@/lib/serverDb';
 
-export async function POST(req: NextRequest) {
+export const dynamic = 'force-dynamic';
+
+export async function POST() {
   try {
-    apiClient.clearAllComplaints();
+    await clearAllDbComplaints();
     return NextResponse.json({
       success: true,
-      message: 'All demo complaints cleared successfully. Ready for clean production deployment.',
-      count: 0
+      message: 'All complaints cleared from persistent database.',
+      count: 0,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
